@@ -580,14 +580,20 @@ function fetchAudioBuffer(src){
   if (bufferCache.has(src)) return bufferCache.get(src);
   var ctx = getAudioCtx();
   if (!ctx) return Promise.reject(new Error("no-audio-context"));
-  var promise = fetch(src, { cache: "force-cache" }).then(function(resp){
-    if (resp.status === 404 || resp.status === 410){
-      audioFileStatus[src] = "missing";
-      var err = new Error("missing"); err.missing = true; throw err;
+  var promise = Promise.resolve().then(function(){
+    if (src.indexOf("data:") === 0){
+      var b64 = src.slice(src.indexOf(",") + 1);
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      audioFileStatus[src] = "ok";
+      return bytes.buffer;
     }
-    if (!resp.ok) throw new Error("http-" + resp.status);
-    audioFileStatus[src] = "ok";
-    return resp.arrayBuffer();
+    return fetch(src, { cache: "force-cache" }).then(function(resp){
+      if (!resp.ok) throw new Error("http-" + resp.status);
+      audioFileStatus[src] = "ok";
+      return resp.arrayBuffer();
+    });
   }).then(function(buf){
     return decodeAudioData(ctx, buf);
   }).catch(function(err){
