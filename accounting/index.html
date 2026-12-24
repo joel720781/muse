@@ -95,6 +95,25 @@
   .cat-chip{border:1px solid var(--line);background:#141838;color:var(--muted);border-radius:999px;
     padding:7px 14px;font-size:14px;font-weight:700;min-height:38px}
   .cat-chip.on{background:linear-gradient(135deg,var(--violet),var(--blue));color:#fff;border-color:transparent}
+  .cat-chip.add-cat{border-style:dashed;border-color:var(--violet);color:#c9c2ff;background:rgba(139,124,246,.1)}
+  .add-cat-panel{margin-top:12px;background:#11142f;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .add-cat-panel[hidden]{display:none}
+  .add-cat-panel .panel-title{font-size:14px;font-weight:900;margin-bottom:10px}
+  .add-cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .add-cat-grid input{background:#0d1026;border:1px solid var(--line);border-radius:12px;
+    padding:11px 13px;font-size:16px;outline:none;width:100%}
+  .add-cat-grid input:focus{border-color:var(--violet)}
+  .add-cat-actions{display:flex;gap:8px;margin-top:12px}
+  .add-cat-actions .save-btn{padding:11px;font-size:15px}
+  .add-cat-actions .ghost-btn{padding:11px 16px}
+  .custom-list{margin-top:14px;font-size:13px;color:var(--muted);line-height:1.7}
+  .custom-list .custom-group{margin-top:8px}
+  .custom-list .custom-group b{color:var(--text)}
+  .custom-tag{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#141838;
+    border-radius:999px;padding:3px 6px 3px 11px;margin:3px 4px 3px 0;color:var(--text);font-weight:700}
+  .custom-tag button{border:none;background:rgba(251,113,133,.16);color:#fda4af;border-radius:50%;
+    width:22px;height:22px;min-height:22px;padding:0;font-size:13px;line-height:1}
+  @media (max-width:560px){.add-cat-grid{grid-template-columns:1fr}}
   .parsed-note{margin-top:12px;font-size:13.5px;color:var(--cyan);min-height:20px;font-weight:700}
   .save-row{display:flex;gap:8px;margin-top:6px}
   .save-btn{flex:1;border:none;border-radius:14px;padding:14px;font-size:16.5px;font-weight:900;color:#fff;
@@ -105,6 +124,8 @@
   .toolbar h2{margin:0}
   .month-row{display:flex;gap:8px;align-items:center}
   .month-row input{background:#11142f;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color-scheme:dark}
+  .stat-group{margin-top:16px;font-size:13px;font-weight:900;color:var(--muted);letter-spacing:.06em}
+  .stat-group:first-child{margin-top:10px}
   .stat{margin-top:14px}
   .stat-top{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
   .stat-top b{font-weight:900}
@@ -119,7 +140,7 @@
     font-weight:900;font-size:15px;background:rgba(139,124,246,.18);color:#c9c2ff;border:1px solid rgba(139,124,246,.4)}
   .entry.inc .dot{background:rgba(62,207,142,.14);color:#6ee7b7;border-color:rgba(62,207,142,.4)}
   .entry .main{flex:1;min-width:0}
-  .entry .t{font-weight:900;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry .t{font-weight:900;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}
   .entry .t .major{color:var(--muted);font-weight:700;font-size:13px}
   .entry .d{color:var(--faint);font-size:12.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .entry .amt{font-weight:900;font-size:16.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -186,7 +207,7 @@
 
   <section class="card" id="confirmCard">
     <h2 id="formTitle">確認這一筆</h2>
-    <p class="hint">大項是固定分類，小項自己填（例如交通底下的加油、停車）。語音解析後都能在這裡改。</p>
+    <p class="hint">大項分支出／收入兩邊，烘焙、農、股市兩邊都有；小項自己填（例如交通底下的加油、停車）。沒有的大項按「＋ 新增大項」自己加，語音解析後都能在這裡改。</p>
     <div class="form-grid">
       <div class="field">
         <label>收支</label>
@@ -200,8 +221,23 @@
         <input class="amount" id="amountInput" type="number" inputmode="decimal" min="0" step="1" placeholder="0">
       </div>
       <div class="field full">
-        <label>大項</label>
+        <label id="catLabel">大項（支出）</label>
         <div class="cat-chips" id="catChips"></div>
+        <div class="add-cat-panel" id="addCatPanel" hidden>
+          <div class="panel-title">新增大項</div>
+          <div class="add-cat-grid">
+            <input id="newCatInput" type="text" placeholder="新大項名稱，例如：寵物" maxlength="12" autocomplete="off" aria-label="新大項名稱">
+            <div class="seg" id="newCatTypeSeg" aria-label="新大項是支出還是收入">
+              <button type="button" data-newtype="expense">支出大項</button>
+              <button type="button" data-newtype="income">收入大項</button>
+            </div>
+          </div>
+          <div class="add-cat-actions">
+            <button class="save-btn" id="confirmAddCatBtn" type="button">確認新增</button>
+            <button class="ghost-btn" id="cancelAddCatBtn" type="button">取消</button>
+          </div>
+          <div class="custom-list" id="customCatList"></div>
+        </div>
       </div>
       <div class="field">
         <label for="subInput">小項（自己填）</label>
@@ -246,42 +282,80 @@
 <script>
 (function(){
   "use strict";
-  var CATEGORIES = ["餐飲","交通","購物","居住","醫療","娛樂","材料","工作","收入","其他"];
+  /* 大項依支出／收入分開；烘焙、農、股市同名但兩邊各有一個，不合併 */
+  var DEFAULT_CATEGORIES = {
+    expense: ["食物","烘焙","飲品","交通","消費","娛樂","居家","3C","醫藥",
+              "甜點","門面","神明","愛心","股市","學習",
+              "信貸","儲蓄","運動","社交","農","零食","手續費","戀愛","繳費","預扣保養","其他"],
+    income: ["收入","烘焙","農","股市"]
+  };
   /* keyword -> [大項, 小項, 收支]；順序有意義：具體的排前面（買材料先於買） */
   var RULES = [
+    ["烘焙收入","烘焙","烘焙收入","income"],["農業收入","農","農業收入","income"],
+    ["農收入","農","農收入","income"],["股市收入","股市","股市收入","income"],
+    ["賣股票","股市","賣股票","income"],["股票賣出","股市","賣股票","income"],
+    ["烘焙賣出","烘焙","烘焙賣出","income"],["賣股","股市","賣股","income"],
+    ["股息","股市","股息","income"],["賣農產品","農","賣農產品","income"],
+    ["收到紅包","收入","紅包","income"],["訂單收入","收入","訂單收入","income"],
+    ["保養品","門面","保養品"],["機車保養","預扣保養","機車保養"],["汽車保養","預扣保養","汽車保養"],
+    ["換機油","預扣保養","換機油"],["輪胎","預扣保養","輪胎"],["保養","預扣保養","保養"],
     ["加油","交通","加油"],["停車","交通","停車"],["高鐵","交通","高鐵"],["台鐵","交通","台鐵"],
     ["火車","交通","火車"],["捷運","交通","捷運"],["公車","交通","公車"],["客運","交通","客運"],
     ["計程車","交通","計程車"],["uber","交通","Uber"],["過路費","交通","過路費"],["etc","交通","ETC"],
-    ["機車保養","交通","機車保養"],["汽車保養","交通","汽車保養"],["換機油","交通","換機油"],
-    ["輪胎","交通","輪胎"],["洗車","交通","洗車"],["車票","交通","車票"],["機票","交通","機票"],
-    ["早餐","餐飲","早餐"],["午餐","餐飲","午餐"],["晚餐","餐飲","晚餐"],["宵夜","餐飲","宵夜"],
-    ["咖啡","餐飲","咖啡"],["飲料","餐飲","飲料"],["手搖","餐飲","飲料"],["便當","餐飲","便當"],
-    ["外送","餐飲","外送"],["餐廳","餐飲","餐廳"],["火鍋","餐飲","火鍋"],["燒烤","餐飲","燒烤"],
-    ["麵包","餐飲","麵包"],["蛋糕","餐飲","蛋糕"],["甜點","餐飲","甜點"],["水果","餐飲","水果"],
-    ["買菜","餐飲","買菜"],["吃飯","餐飲","吃飯"],["聚餐","餐飲","聚餐"],
-    ["材料","材料","材料"],["麵粉","材料","麵粉"],["奶油","材料","奶油"],["鮮奶油","材料","鮮奶油"],
-    ["雞蛋","材料","雞蛋"],["巧克力","材料","巧克力"],["開心果","材料","開心果"],["花生","材料","花生"],
-    ["夏威夷豆","材料","夏威夷豆"],["砂糖","材料","砂糖"],["包裝","材料","包裝"],["紙盒","材料","紙盒"],
-    ["禮盒","材料","禮盒"],["原料","材料","原料"],["進貨","材料","進貨"],
-    ["房租","居住","房租"],["租金","居住","租金"],["水電","居住","水電"],["電費","居住","電費"],
-    ["水費","居住","水費"],["瓦斯","居住","瓦斯"],["網路","居住","網路"],["手機費","居住","手機費"],
-    ["電話費","居住","電話費"],["管理費","居住","管理費"],["房貸","居住","房貸"],
-    ["看醫生","醫療","看醫生"],["診所","醫療","診所"],["醫院","醫療","醫院"],["牙醫","醫療","牙醫"],
-    ["買藥","醫療","買藥"],["藥局","醫療","藥局"],["掛號","醫療","掛號"],["健檢","醫療","健檢"],
+    ["洗車","交通","洗車"],["車票","交通","車票"],["機票","交通","機票"],
+    ["咖啡","飲品","咖啡"],["拿鐵","飲品","咖啡"],["飲料","飲品","飲料"],["手搖","飲品","飲料"],
+    ["珍珠奶茶","飲品","珍珠奶茶"],["珍奶","飲品","珍珠奶茶"],
+    ["零食","零食","零食"],["餅乾","零食","餅乾"],["洋芋片","零食","洋芋片"],
+    ["甜點","甜點","甜點"],["蛋糕","甜點","蛋糕"],["冰淇淋","甜點","冰淇淋"],
+    ["早餐","食物","早餐"],["午餐","食物","午餐"],["晚餐","食物","晚餐"],["宵夜","食物","宵夜"],
+    ["便當","食物","便當"],["外送","食物","外送"],["餐廳","食物","餐廳"],["火鍋","食物","火鍋"],
+    ["燒烤","食物","燒烤"],["麵包","食物","麵包"],["水果","食物","水果"],
+    ["買菜","食物","買菜"],["吃飯","食物","吃飯"],
+    ["材料","烘焙","材料"],["麵粉","烘焙","麵粉"],["奶油","烘焙","奶油"],["鮮奶油","烘焙","鮮奶油"],
+    ["雞蛋","烘焙","雞蛋"],["巧克力","烘焙","巧克力"],["開心果","烘焙","開心果"],["花生","烘焙","花生"],
+    ["夏威夷豆","烘焙","夏威夷豆"],["砂糖","烘焙","砂糖"],["包裝","烘焙","包裝"],["紙盒","烘焙","紙盒"],
+    ["禮盒","烘焙","禮盒"],["原料","烘焙","原料"],["進貨","烘焙","進貨"],
+    ["手機費","繳費","手機費"],["電話費","繳費","電話費"],["電費","繳費","電費"],["水費","繳費","水費"],
+    ["水電","繳費","水電"],["瓦斯","繳費","瓦斯"],["網路","繳費","網路"],["保險費","繳費","保險費"],
+    ["繳費","繳費","繳費"],["手續費","手續費","手續費"],["匯費","手續費","匯費"],["轉帳費","手續費","轉帳費"],
+    ["房租","居家","房租"],["租金","居家","租金"],["管理費","居家","管理費"],["房貸","居家","房貸"],
+    ["家具","居家","家具"],["家電","居家","家電"],
+    ["信貸","信貸","信貸"],["車貸","信貸","車貸"],["貸款","信貸","貸款"],
+    ["儲蓄","儲蓄","儲蓄"],["存錢","儲蓄","存錢"],["定存","儲蓄","定存"],
+    ["看醫生","醫藥","看醫生"],["診所","醫藥","診所"],["醫院","醫藥","醫院"],["牙醫","醫藥","牙醫"],
+    ["買藥","醫藥","買藥"],["藥局","醫藥","藥局"],["掛號","醫藥","掛號"],["健檢","醫藥","健檢"],
+    ["健身","運動","健身"],["羽球","運動","羽球"],["游泳","運動","游泳"],["瑜珈","運動","瑜珈"],
+    ["運動","運動","運動"],
     ["電影","娛樂","電影"],["遊戲","娛樂","遊戲"],["旅遊","娛樂","旅遊"],["住宿","娛樂","住宿"],
-    ["ktv","娛樂","KTV"],["唱歌","娛樂","唱歌"],["門票","娛樂","門票"],["健身","娛樂","健身"],
-    ["衣服","購物","衣服"],["鞋子","購物","鞋子"],["蝦皮","購物","蝦皮"],["網購","購物","網購"],
-    ["日用品","購物","日用品"],["衛生紙","購物","衛生紙"],["洗髮精","購物","洗髮精"],
+    ["ktv","娛樂","KTV"],["唱歌","娛樂","唱歌"],["門票","娛樂","門票"],
+    ["衣服","門面","衣服"],["鞋子","門面","鞋子"],["剪頭髮","門面","剪頭髮"],["理髮","門面","理髮"],
+    ["化妝","門面","化妝"],["廣告","門面","廣告"],
+    ["耳機","3C","耳機"],["充電線","3C","充電線"],["記憶卡","3C","記憶卡"],["相機","3C","相機"],
+    ["電腦","3C","電腦"],["平板","3C","平板"],["手機","3C","手機"],
+    ["拜拜","神明","拜拜"],["香油錢","神明","香油錢"],["金紙","神明","金紙"],["供品","神明","供品"],
+    ["捐款","愛心","捐款"],["捐錢","愛心","捐錢"],["慈善","愛心","慈善"],["公益","愛心","公益"],
+    ["課程","學習","課程"],["學費","學習","學費"],["補習","學習","補習"],["講座","學習","講座"],
+    ["買書","學習","買書"],["書籍","學習","書籍"],
+    ["聚餐","社交","聚餐"],["請客","社交","請客"],["紅包","社交","紅包"],["送禮","社交","送禮"],
+    ["約會","戀愛","約會"],
+    ["農藥","農","農藥"],["肥料","農","肥料"],["種子","農","種子"],["飼料","農","飼料"],["農具","農","農具"],
+    ["買股票","股市","買股票"],["買股","股市","買股"],["股票","股市","股票"],
     ["薪水","收入","薪水","income"],["薪資","收入","薪資","income"],["獎金","收入","獎金","income"],
-    ["收入","收入","收入","income"],["利息","收入","利息","income"],["股息","收入","股息","income"],
-    ["退款","收入","退款","income"],["賣出","收入","賣出","income"],["訂單收入","收入","訂單收入","income"],
-    ["廣告","工作","廣告"],["運費","工作","運費"],["寄件","工作","寄件"],["宅配","工作","宅配"],
-    ["列印","工作","列印"],["工具","工作","工具"],["軟體","工作","軟體"],["訂閱","工作","訂閱"],
-    ["買","購物","購物"]
+    ["收入","收入","收入","income"],["利息","收入","利息","income"],
+    ["退款","收入","退款","income"],["賣出","收入","賣出","income"],
+    ["運費","消費","運費"],["寄件","消費","寄件"],["宅配","消費","宅配"],["列印","消費","列印"],
+    ["工具","消費","工具"],["軟體","消費","軟體"],["訂閱","消費","訂閱"],
+    ["蝦皮","消費","蝦皮"],["網購","消費","網購"],["日用品","消費","日用品"],
+    ["衛生紙","消費","衛生紙"],["洗髮精","消費","洗髮精"],
+    ["買","消費","購物"]
   ];
   var STORE_KEY = "voice-ledger-github-test-v1";
+  var CUSTOM_CAT_KEY = STORE_KEY + "-custom-categories-v1";
+  var customCats = loadCustomCats();
   var entries = load();
+  migrateLegacyCategories();
   var form = { type:"expense", category:"其他", editingId:null };
+  var newCatType = "expense";
   var monthFilter = currentMonth();
 
   function $(id){ return document.getElementById(id); }
@@ -292,6 +366,39 @@
   function persist(){
     try{ localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
     catch(e){ toast("瀏覽器擋住本機儲存，這筆只留在目前頁面"); }
+  }
+  function loadCustomCats(){
+    var empty={expense:[],income:[]};
+    try{
+      var raw=localStorage.getItem(CUSTOM_CAT_KEY);
+      var obj=raw?JSON.parse(raw):null;
+      if(!obj) return empty;
+      ["expense","income"].forEach(function(t){
+        if(Array.isArray(obj[t])){
+          empty[t]=obj[t].filter(function(c){
+            return typeof c==="string" && c.trim() && DEFAULT_CATEGORIES[t].indexOf(c)===-1;
+          });
+        }
+      });
+      return empty;
+    }catch(e){ return empty; }
+  }
+  function persistCustomCats(){
+    try{ localStorage.setItem(CUSTOM_CAT_KEY, JSON.stringify(customCats)); }
+    catch(e){ toast("瀏覽器擋住本機儲存，自訂大項只留在目前頁面"); }
+  }
+  function categoriesFor(type){
+    return DEFAULT_CATEGORIES[type].concat(customCats[type]);
+  }
+  function defaultCategoryFor(type){ return type==="income" ? "收入" : "其他"; }
+  /* 舊版大項對照到新大項，金額／小項／日期不動 */
+  function migrateLegacyCategories(){
+    var map={"餐飲":"食物","購物":"消費","居住":"居家","醫療":"醫藥","材料":"烘焙","工作":"其他"};
+    var changed=false;
+    entries.forEach(function(e){
+      if(map[e.category]){ e.category=map[e.category]; changed=true; }
+    });
+    if(changed) persist();
   }
   function pad(n){ return (n<10?"0":"")+n; }
   function todayStr(d){ d = d || new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
@@ -347,6 +454,23 @@
         break;
       }
     }
+    if(!matched){
+      /* 直接說大項名稱也認得（含自訂大項）；同名大項有收入字眼才歸收入邊 */
+      var names=categoriesFor("expense").concat(categoriesFor("income"))
+        .filter(function(c,i,arr){ return arr.indexOf(c)===i; })
+        .sort(function(a,b){ return b.length-a.length; });
+      for(var k=0;k<names.length;k++){
+        if(lower.indexOf(names[k].toLowerCase())!==-1){
+          var name=names[k];
+          var inExp=categoriesFor("expense").indexOf(name)!==-1;
+          var inInc=categoriesFor("income").indexOf(name)!==-1;
+          var incomeHint=/收入|收到|進帳|入帳|賣出|賣了/.test(text);
+          category=name; sub=name; matched=name;
+          type=(inInc && (!inExp || incomeHint)) ? "income" : "expense";
+          break;
+        }
+      }
+    }
     if(!sub){
       sub = text
         .replace(/今天|昨天|昨日|前天|明天/g,"")
@@ -380,27 +504,94 @@
   /* ---------- 表單 ---------- */
   function buildCatChips(){
     var box = $("catChips"); box.innerHTML="";
-    CATEGORIES.forEach(function(c){
+    var list = categoriesFor(form.type).slice();
+    if(list.indexOf(form.category)===-1) list.push(form.category);
+    list.forEach(function(c){
       var b=document.createElement("button");
       b.type="button"; b.className="cat-chip"; b.textContent=c; b.dataset.cat=c;
       b.addEventListener("click",function(){
         form.category=c;
-        if(c==="收入") form.type="income";
-        else if(form.type==="income" && c!=="收入") form.type="expense";
         syncFormUI();
       });
       box.appendChild(b);
     });
+    var add=document.createElement("button");
+    add.type="button"; add.className="cat-chip add-cat"; add.textContent="＋ 新增大項";
+    add.addEventListener("click",openAddCatPanel);
+    box.appendChild(add);
   }
   function syncFormUI(){
+    buildCatChips();
+    $("catLabel").textContent="大項（"+(form.type==="income"?"收入":"支出")+"）";
     var chips=$("catChips").children;
-    for(var i=0;i<chips.length;i++) chips[i].classList.toggle("on", chips[i].dataset.cat===form.category);
+    for(var i=0;i<chips.length;i++){
+      if(chips[i].dataset.cat) chips[i].classList.toggle("on", chips[i].dataset.cat===form.category);
+    }
     var seg=$("typeSeg").children;
     for(var j=0;j<seg.length;j++){
       var on = seg[j].dataset.type===form.type;
       seg[j].className = on ? (form.type==="income"?"on-inc":"on-exp") : "";
     }
     $("saveBtn").textContent = form.editingId ? "更新這一筆" : "儲存這一筆";
+  }
+  /* ---------- 自訂大項 ---------- */
+  function syncNewCatSeg(){
+    var seg=$("newCatTypeSeg").children;
+    for(var i=0;i<seg.length;i++){
+      var on=seg[i].dataset.newtype===newCatType;
+      seg[i].className=on?(newCatType==="income"?"on-inc":"on-exp"):"";
+    }
+  }
+  function openAddCatPanel(){
+    newCatType=form.type;
+    syncNewCatSeg();
+    renderCustomCatList();
+    $("addCatPanel").hidden=false;
+    $("newCatInput").focus();
+  }
+  function closeAddCatPanel(){
+    $("addCatPanel").hidden=true;
+    $("newCatInput").value="";
+  }
+  function renderCustomCatList(){
+    var box=$("customCatList");
+    var groups=[["expense","支出"],["income","收入"]].map(function(g){
+      var items=customCats[g[0]];
+      var inner=items.length?items.map(function(c){
+        return '<span class="custom-tag">'+escapeHtml(c)+
+          '<button type="button" data-delcat="'+escapeHtml(c)+'" data-deltype="'+g[0]+'" aria-label="刪除自訂大項 '+escapeHtml(c)+'">×</button></span>';
+      }).join(""):'<span>還沒有</span>';
+      return '<div class="custom-group"><b>自訂'+g[1]+'大項：</b>'+inner+'</div>';
+    }).join("");
+    box.innerHTML=groups;
+    Array.prototype.forEach.call(box.querySelectorAll("[data-delcat]"),function(b){
+      b.addEventListener("click",function(){
+        var name=b.dataset.delcat, type=b.dataset.deltype;
+        customCats[type]=customCats[type].filter(function(c){return c!==name;});
+        persistCustomCats();
+        if(form.type===type && form.category===name) form.category=defaultCategoryFor(type);
+        syncFormUI(); renderCustomCatList();
+        toast("已刪除自訂大項："+name+"（"+(type==="income"?"收入":"支出")+"）");
+      });
+    });
+  }
+  function confirmAddCat(){
+    var name=$("newCatInput").value.trim();
+    if(!name){ toast("先填新大項名稱"); $("newCatInput").focus(); return; }
+    var type=newCatType;
+    var typeLabel=type==="income"?"收入":"支出";
+    if(categoriesFor(type).indexOf(name)!==-1){
+      form.type=type; form.category=name;
+      closeAddCatPanel(); syncFormUI();
+      toast("「"+name+"」已經是"+typeLabel+"大項，已幫你選好");
+      return;
+    }
+    var otherSide=categoriesFor(type==="income"?"expense":"income").indexOf(name)!==-1;
+    customCats[type].push(name);
+    persistCustomCats();
+    form.type=type; form.category=name;
+    closeAddCatPanel(); syncFormUI();
+    toast("已新增"+typeLabel+"大項："+name+(otherSide?"（另一邊也有同名大項，兩邊分開算）":""));
   }
   function clearForm(){
     form={type:"expense",category:"其他",editingId:null};
@@ -450,29 +641,30 @@
     $("sumExpK").textContent=label+"支出"; $("sumIncK").textContent=label+"收入";
     $("countHint").textContent=list.length?("共 "+list.length+" 筆"):"";
 
-    /* 統計：大項底下展開小項 */
-    var byCat={};
-    list.filter(function(e){return e.type!=="income";}).forEach(function(e){
-      if(!byCat[e.category]) byCat[e.category]={total:0,subs:{}};
-      byCat[e.category].total+=e.amount;
-      byCat[e.category].subs[e.sub]=(byCat[e.category].subs[e.sub]||0)+e.amount;
-    });
-    var cats=Object.keys(byCat).sort(function(a,b){return byCat[b].total-byCat[a].total;});
-    var stats=$("stats");
-    if(!cats.length){
-      stats.innerHTML='<div class="empty">這個期間還沒有支出。<br>說一句「加油 460」就會出現在這裡。</div>';
-    }else{
-      stats.innerHTML=cats.map(function(c){
+    /* 統計：支出／收入分開，同名大項（烘焙、農、股市）不混在一起 */
+    function statGroupHtml(title, type, groupTotal){
+      var byCat={};
+      list.filter(function(e){return (type==="income") === (e.type==="income");}).forEach(function(e){
+        if(!byCat[e.category]) byCat[e.category]={total:0,subs:{}};
+        byCat[e.category].total+=e.amount;
+        byCat[e.category].subs[e.sub]=(byCat[e.category].subs[e.sub]||0)+e.amount;
+      });
+      var cats=Object.keys(byCat).sort(function(a,b){return byCat[b].total-byCat[a].total;});
+      if(!cats.length) return "";
+      return '<div class="stat-group">'+title+'</div>'+cats.map(function(c){
         var g=byCat[c];
-        var pct=exp>0?Math.round(g.total/exp*100):0;
+        var pct=groupTotal>0?Math.round(g.total/groupTotal*100):0;
         var subs=Object.keys(g.subs).sort(function(a,b){return g.subs[b]-g.subs[a];})
-          .map(function(s){return s+" NT$ "+fmt(g.subs[s]);}).join("　·　");
+          .map(function(s2){return s2+" NT$ "+fmt(g.subs[s2]);}).join("　·　");
         return '<div class="stat"><div class="stat-top"><b>'+escapeHtml(c)+'</b>'+
           '<span class="amt">NT$ '+fmt(g.total)+' <span style="color:var(--faint);font-size:12px">'+pct+'%</span></span></div>'+
           '<div class="bar"><i style="width:'+Math.max(pct,2)+'%"></i></div>'+
           '<div class="stat-subs">'+escapeHtml(subs)+'</div></div>';
       }).join("");
     }
+    var statsHtml=statGroupHtml("支出分類","expense",exp)+statGroupHtml("收入分類","income",inc);
+    $("stats").innerHTML=statsHtml ||
+      '<div class="empty">這個期間還沒有帳目。<br>說一句「加油 460」就會出現在這裡。</div>';
 
     var box=$("list");
     if(!list.length){
@@ -483,7 +675,7 @@
       var isInc=e.type==="income";
       return '<div class="entry'+(isInc?" inc":"")+'">'+
         '<div class="dot">'+escapeHtml(e.category.slice(0,2))+'</div>'+
-        '<div class="main"><div class="t">'+escapeHtml(e.sub)+' <span class="major">'+escapeHtml(e.category)+'</span></div>'+
+        '<div class="main"><div class="t">'+escapeHtml(e.sub)+' <span class="major">'+escapeHtml(e.category)+'・'+(isInc?"收入":"支出")+'</span></div>'+
         '<div class="d">'+escapeHtml(e.date)+(e.note?"　·　"+escapeHtml(e.note):"")+'</div></div>'+
         '<div class="amt '+(isInc?"inc":"exp")+'">'+(isInc?"+":"−")+'NT$ '+fmt(e.amount)+'</div>'+
         '<button class="icon-btn" type="button" data-edit="'+e.id+'" aria-label="編輯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>'+
@@ -568,9 +760,15 @@
     ["list","stats","transcript","parsedNote","countHint"].forEach(function(id){
       var el=clone.querySelector("#"+id); if(el) el.textContent="";
     });
-    ["exampleChips","catChips"].forEach(function(id){
+    ["exampleChips","catChips","customCatList"].forEach(function(id){
       var el=clone.querySelector("#"+id); if(el) el.innerHTML="";
     });
+    var panelEl=clone.querySelector("#addCatPanel");
+    if(panelEl) panelEl.setAttribute("hidden","");
+    var newCatEl=clone.querySelector("#newCatInput");
+    if(newCatEl) newCatEl.removeAttribute("value");
+    var catLabelEl=clone.querySelector("#catLabel");
+    if(catLabelEl) catLabelEl.textContent="大項（支出）";
     ["sumExp","sumInc","sumBal"].forEach(function(id){
       var el=clone.querySelector("#"+id); if(el) el.textContent="0";
     });
@@ -828,7 +1026,7 @@
   });
 
   /* ---------- 初始化 ---------- */
-  var examples=["加油460","午餐120","停車50","買材料1280","咖啡85","薪水45000"];
+  var examples=["加油460","午餐120","烘焙收入5000","買材料1280","咖啡85","薪水45000"];
   var chipBox=$("exampleChips"); chipBox.innerHTML="";
   examples.forEach(function(ex){
     var b=document.createElement("button");
@@ -851,10 +1049,23 @@
   Array.prototype.forEach.call($("typeSeg").children,function(b){
     b.addEventListener("click",function(){
       form.type=b.dataset.type;
-      if(form.type==="income") form.category="收入";
-      else if(form.category==="收入") form.category="其他";
+      /* 同名大項兩邊都有就保留（烘焙支出→烘焙收入）；沒有才換成該邊的預設 */
+      if(categoriesFor(form.type).indexOf(form.category)===-1){
+        form.category=defaultCategoryFor(form.type);
+      }
       syncFormUI();
     });
+  });
+  Array.prototype.forEach.call($("newCatTypeSeg").children,function(b){
+    b.addEventListener("click",function(){
+      newCatType=b.dataset.newtype;
+      syncNewCatSeg();
+    });
+  });
+  $("confirmAddCatBtn").addEventListener("click",confirmAddCat);
+  $("cancelAddCatBtn").addEventListener("click",closeAddCatPanel);
+  $("newCatInput").addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"){ ev.preventDefault(); confirmAddCat(); }
   });
   $("saveBtn").addEventListener("click",saveEntry);
   $("clearBtn").addEventListener("click",clearForm);
