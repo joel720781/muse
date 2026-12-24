@@ -79,6 +79,9 @@
   .chip:active{color:#fff;border-color:var(--violet)}
   .diag{margin-top:14px;font-size:12.5px;color:var(--faint);line-height:1.7;border-top:1px dashed var(--line);padding-top:10px}
   .diag b{color:var(--muted)}
+  .mic-log{white-space:pre-wrap;font-size:11.5px;color:var(--faint);line-height:1.65;margin-top:8px;word-break:break-all}
+  .mic-log:empty{display:none}
+  .diag-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   /* confirm form */
   .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
   .field{display:flex;flex-direction:column;gap:6px}
@@ -149,7 +152,7 @@
   <header>
     <div>
       <h1>語音記帳<span class="tag">GitHub 測試版</span></h1>
-      <p class="sub">獨立單檔版，<b style="color:#fbbf24">尚未上傳到 GitHub</b>：先按「下載 HTML」拿到 index.html，放進你的 GitHub repo 開 Pages，再用 Chrome／Safari 開，就能測麥克風是不是被 Muse 內嵌頁面擋住。帳本存在這台裝置的瀏覽器裡，不與空間那版同步。</p>
+      <p class="sub">GitHub Pages 測試版，帳本存在這台裝置的瀏覽器裡，不與空間那版同步。手機第二筆語音已加<b style="color:#38c8d8">自動重試與診斷紀錄</b>：卡住會自己重試一次，還不行就按麥克風下方「重置語音狀態」，或複製診斷紀錄回報卡在哪一步。</p>
     </div>
     <div class="head-btns">
       <button class="btn primary" id="exportBtn" type="button">
@@ -169,7 +172,7 @@
     <div class="sum"><div class="k">結餘</div><div class="v bal"><small>NT$</small><span id="sumBal">0</span></div></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="micCard">
     <div class="mic-zone">
       <button class="mic-btn" id="micBtn" type="button" aria-label="開始語音記帳">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
@@ -185,6 +188,11 @@
     </div>
     <div class="chips" id="exampleChips"></div>
     <div class="diag" id="diag"></div>
+    <div class="mic-log" id="micLog" aria-live="polite"></div>
+    <div class="diag-btns">
+      <button class="chip" id="resetMicBtn" type="button">重置語音狀態</button>
+      <button class="chip" id="copyDiagBtn" type="button">複製診斷紀錄</button>
+    </div>
   </section>
 
   <section class="card" id="confirmCard">
@@ -242,7 +250,7 @@
     <div id="list"></div>
   </section>
 
-  <footer>匯出的是真正的 .xlsx（帳目明細＋分類統計兩個工作表），Excel 直接開。<br>「下載 HTML」會存下這個單檔，改名 index.html 放進 GitHub repo 開 Pages 就能測。</footer>
+  <footer>匯出的是真正的 .xlsx（帳目明細＋分類統計兩個工作表），Excel 直接開。<br>「下載 HTML」會存下乾淨的單檔（不含你的帳目），覆蓋 GitHub repo 裡 accounting/index.html 就能更新。</footer>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -428,7 +436,13 @@
       entries.unshift(data);
       toast("已記下："+data.category+" › "+data.sub+" NT$ "+fmt(data.amount));
     }
+    var wasEditing = !!form.editingId;
     persist(); clearForm(); render();
+    if(!wasEditing){
+      setMicStatus("已儲存。按麥克風記下一筆");
+      var micCard=$("micCard");
+      if(micCard) micCard.scrollIntoView({behavior:"smooth",block:"start"});
+    }
   }
 
   /* ---------- 顯示 ---------- */
@@ -561,77 +575,268 @@
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
   }
   function downloadHtml(){
-    var html="<!doctype html>\n"+document.documentElement.outerHTML;
+    var clone=document.documentElement.cloneNode(true);
+    ["list","stats","diag","micLog","transcript","parsedNote","countHint"].forEach(function(id){
+      var el=clone.querySelector("#"+id); if(el) el.textContent="";
+    });
+    ["exampleChips","catChips"].forEach(function(id){
+      var el=clone.querySelector("#"+id); if(el) el.innerHTML="";
+    });
+    ["sumExp","sumInc","sumBal"].forEach(function(id){
+      var el=clone.querySelector("#"+id); if(el) el.textContent="0";
+    });
+    var toastEl=clone.querySelector("#toast");
+    if(toastEl){ toastEl.className="toast"; toastEl.textContent=""; }
+    var micBtnEl=clone.querySelector("#micBtn");
+    if(micBtnEl) micBtnEl.classList.remove("listening");
+    var micLabelEl=clone.querySelector("#micLabel");
+    if(micLabelEl) micLabelEl.textContent="點我說話";
+    var micStatusEl=clone.querySelector("#micStatus");
+    if(micStatusEl){ micStatusEl.textContent="按麥克風，直接說一筆"; micStatusEl.classList.remove("err"); }
+    var html="<!doctype html>\n"+clone.outerHTML;
     downloadBlob(new Blob([html],{type:"text/html;charset=utf-8"}),"index.html");
-    toast("已下載 index.html，放進 GitHub repo 開 Pages 即可");
+    toast("已下載乾淨的 index.html（不含帳目），覆蓋 repo 裡 accounting/index.html 即可");
   }
 
-  /* ---------- 語音辨識 ---------- */
+  /* ---------- 語音辨識（手機第二筆修復：狀態機＋自動重試＋診斷紀錄） ----------
+     已知 iOS Safari 問題：上一輪結束後太快重啟會直接失敗；出錯後有時不觸發
+     onend，狀態卡死導致第二筆按了沒反應。這裡用冷卻等待、逾時強制收尾、
+     中斷自動重試一次、手動重置來處理，並把每一步寫進診斷紀錄。 */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  var recog=null, listening=false;
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var recog = null;
+  var currentSession = null;
+  var micState = "idle"; /* idle | starting | listening | stopping */
+  var micAttempt = 0;
+  var lastEndAt = 0;
+  var lastMicError = "";
+  var lastMicResult = "";
+  var micLogLines = [];
+  var pendingStartTimer = null;
+
+  function micLog(msg){
+    var d = new Date();
+    micLogLines.push(pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())+" "+msg);
+    if(micLogLines.length > 14) micLogLines.shift();
+    var box = $("micLog");
+    if(box) box.textContent = micLogLines.join("\n");
+  }
   function setMicStatus(msg,isErr){
     var el=$("micStatus"); el.textContent=msg; el.classList.toggle("err",!!isErr);
   }
+  function setMicUI(active){
+    $("micBtn").classList.toggle("listening", !!active);
+    $("micLabel").textContent = active ? "聆聽中" : "點我說話";
+  }
   function renderDiag(){
     var parts=[];
-    parts.push("<b>環境檢查：</b>"+(window.isSecureContext?"安全連線（https／本機）":"非安全連線，瀏覽器可能擋麥克風"));
-    parts.push(SR?"瀏覽器支援語音辨識":"<b>這個瀏覽器不支援語音辨識</b>，請改用 Chrome 或 Safari，或先用打字解析");
-    parts.push("在 Muse 內嵌頁面若被擋，同一檔案放 GitHub Pages 用外部瀏覽器開再測，就能分清楚是不是內嵌的問題");
+    parts.push("<b>環境檢查：</b>"+(isIOS?"iPhone／iPad":(/Android/.test(navigator.userAgent)?"Android":"電腦"))+
+      "・"+(window.isSecureContext?"安全連線":"<b>非安全連線，瀏覽器可能擋麥克風</b>"));
+    parts.push(SR?"支援語音辨識":"<b>不支援語音辨識</b>，請用 Chrome 或 Safari，或先打字解析");
+    parts.push("已嘗試 "+micAttempt+" 次"+
+      (lastMicResult?"・上次聽到「"+escapeHtml(lastMicResult)+"」":"")+
+      (lastMicError?"・上次錯誤 "+escapeHtml(lastMicError):""));
+    parts.push("第二筆若中斷會自動重試一次；還是不行按「重置語音狀態」再說，或複製診斷紀錄回報");
     $("diag").innerHTML=parts.join("　·　");
   }
-  function toggleMic(){
-    if(listening && recog){ recog.stop(); return; }
+
+  function startRecognition(isRetry){
+    if(micState==="starting"||micState==="listening"||micState==="stopping") return;
     if(!SR){
       setMicStatus("這個瀏覽器不支援語音辨識，請用 Chrome／Safari 開，或先打字解析",true);
+      micLog("不支援語音辨識"); renderDiag();
       return;
     }
-    recog=new SR();
-    recog.lang="zh-TW"; recog.interimResults=true; recog.continuous=false; recog.maxAlternatives=1;
-    var finalText="";
-    recog.onstart=function(){
-      listening=true;
-      $("micBtn").classList.add("listening"); $("micLabel").textContent="聆聽中";
+    /* iOS 上一輪結束後太快重啟會直接失敗，先等冷卻再啟動 */
+    var wait = 650 - (Date.now() - lastEndAt);
+    if(lastEndAt && wait > 0){
+      micState="starting"; setMicUI(true);
+      setMicStatus("準備中…馬上開始聽");
+      micLog("等上一輪冷卻 "+wait+"ms 後再啟動");
+      clearTimeout(pendingStartTimer);
+      pendingStartTimer=setTimeout(function(){ micState="idle"; startRecognition(isRetry); }, wait);
+      return;
+    }
+    micAttempt++;
+    var session={ finalText:"", ended:false, error:"", userStopped:false,
+                  started:false, retried:!!isRetry, finish:null };
+    currentSession=session;
+    var r;
+    try{ r=new SR(); }
+    catch(e){
+      setMicStatus("無法建立辨識器："+e.message,true);
+      micLog("建立辨識器失敗："+e.message); renderDiag();
+      return;
+    }
+    recog=r;
+    r.lang="zh-TW"; r.continuous=false; r.maxAlternatives=1;
+    r.interimResults=!isIOS; /* iOS 的即時結果不穩定，只收最終結果 */
+    micState="starting"; setMicUI(true);
+    setMicStatus(isRetry?"自動重試中…請再說一次":"正在啟動麥克風…");
+    $("transcript").textContent="";
+    micLog("第 "+micAttempt+" 次啟動"+(isRetry?"（自動重試）":""));
+
+    var listenWatchdog=null;
+    var startWatchdog=setTimeout(function(){
+      if(!session.started && !session.ended){
+        micLog("啟動逾時（6 秒沒開始聆聽），強制重置");
+        session.error="start-timeout";
+        try{ r.abort(); }catch(e){}
+        finish();
+      }
+    },6000);
+
+    function finish(){
+      if(session.ended) return;
+      session.ended=true;
+      clearTimeout(startWatchdog);
+      if(listenWatchdog) clearTimeout(listenWatchdog);
+      if(recog===r) recog=null;
+      micState="idle"; lastEndAt=Date.now(); setMicUI(false);
+      r.onstart=r.onresult=r.onerror=r.onend=null;
+      var text=session.finalText.trim();
+      micLog("結束"+(text?"，聽到「"+text+"」":"")+(session.error?"，錯誤 "+session.error:""));
+      if(text){
+        lastMicResult=text; lastMicError="";
+        setMicStatus("聽到了，確認一下再儲存");
+        $("textInput").value=text;
+        renderDiag();
+        applyParsed(parseUtterance(text),"語音解析");
+        return;
+      }
+      renderDiag();
+      var retryable = !session.retried && !session.userStopped &&
+        (session.error==="aborted" || session.error==="start-timeout" ||
+         session.error==="invalid-state" || session.error==="network");
+      if(retryable){
+        setMicStatus("辨識中斷，自動重試一次，請再說一次…",true);
+        micLog("排程自動重試");
+        clearTimeout(pendingStartTimer);
+        pendingStartTimer=setTimeout(function(){ startRecognition(true); },800);
+        return;
+      }
+      if(session.userStopped){
+        setMicStatus("已停止。按麥克風再說一筆");
+      }else if(session.error==="aborted"){
+        setMicStatus("辨識被中斷，請再按一次麥克風",true);
+      }else if(session.error==="start-timeout"||session.error==="invalid-state"){
+        setMicStatus("麥克風啟動失敗，請按「重置語音狀態」後再試",true);
+      }else if(session.error){
+        /* onerror 已顯示原因，保留不覆蓋 */
+      }else{
+        setMicStatus("沒聽清楚，再按一次說說看",true);
+      }
+    }
+    session.finish=finish;
+
+    r.onstart=function(){
+      session.started=true; micState="listening";
       setMicStatus("正在聽…說完停一下就好，再按一次可停止");
-      $("transcript").textContent="";
+      micLog("開始聆聽");
+      listenWatchdog=setTimeout(function(){
+        if(!session.ended){
+          micLog("聆聽逾時（20 秒），停止這一輪");
+          try{ r.stop(); }catch(e){}
+          setTimeout(finish,1200);
+        }
+      },20000);
     };
-    recog.onresult=function(ev){
-      var interim="";
-      for(var i=ev.resultIndex;i<ev.results.length;i++){
+    r.onresult=function(ev){
+      /* 每次從全部結果重組，避免 iOS 重複送出造成文字疊加 */
+      var finalText="", interim="";
+      for(var i=0;i<ev.results.length;i++){
         if(ev.results[i].isFinal) finalText+=ev.results[i][0].transcript;
         else interim+=ev.results[i][0].transcript;
       }
+      session.finalText=finalText;
       $("transcript").textContent="聽到："+(finalText+interim);
     };
-    recog.onerror=function(ev){
+    r.onerror=function(ev){
+      session.error=ev.error||"unknown";
+      lastMicError=session.error;
+      micLog("錯誤 "+session.error);
       var map={
-        "not-allowed":"麥克風權限被拒絕。若在 Muse 內嵌頁面，多半是內嵌擋住；請到 GitHub Pages 版用 Chrome／Safari 開，並允許麥克風。",
-        "service-not-allowed":"辨識服務被系統擋住。若在 Muse 內嵌頁面，請改到 GitHub Pages 版用外部瀏覽器測。",
+        "not-allowed":"麥克風權限被拒絕。請在瀏覽器網站設定允許麥克風，再按「重置語音狀態」重試。",
+        "service-not-allowed":"辨識服務被系統擋住。請確認用 Chrome／Safari 直接開啟（不要在 App 內嵌頁面），再重置重試。",
         "audio-capture":"找不到麥克風，請確認裝置有麥克風且沒被其他程式占用。",
         "no-speech":"沒聽到聲音，靠近一點再說一次。",
-        "network":"辨識需要網路，連線似乎有問題，再試一次。",
+        "network":"辨識需要網路，連線似乎有問題，會自動重試一次。",
         "aborted":"已停止聆聽。"
       };
-      setMicStatus(map[ev.error]||("辨識出錯（"+ev.error+"），再試一次"), ev.error!=="aborted");
-    };
-    recog.onend=function(){
-      listening=false;
-      $("micBtn").classList.remove("listening"); $("micLabel").textContent="點我說話";
-      var text=finalText.trim();
-      if(text){
-        setMicStatus("聽到了，確認一下再儲存");
-        $("textInput").value=text;
-        applyParsed(parseUtterance(text),"語音解析");
-      }else if($("micStatus").textContent.indexOf("正在聽")===0){
-        setMicStatus("沒聽清楚，再按一次說說看",true);
+      if(session.error!=="aborted" || session.userStopped){
+        setMicStatus(map[session.error]||("辨識出錯（"+session.error+"），再試一次"), session.error!=="aborted");
       }
+      renderDiag();
+      /* iOS 出錯後有時不觸發 onend，逾時強制收尾，避免狀態卡死、第二筆按了沒反應 */
+      setTimeout(finish,1200);
     };
-    try{ recog.start(); }
-    catch(e){ setMicStatus("無法啟動辨識："+e.message,true); }
+    r.onend=function(){ finish(); };
+    try{ r.start(); }
+    catch(e){
+      micLog("start() 失敗："+e.name+" "+e.message);
+      session.error="invalid-state";
+      lastMicError="invalid-state";
+      finish(); /* 走自動重試路徑 */
+    }
   }
+
+  function toggleMic(){
+    if(micState==="stopping") return;
+    if(micState==="starting"||micState==="listening"){
+      clearTimeout(pendingStartTimer);
+      if(currentSession) currentSession.userStopped=true;
+      micState="stopping";
+      setMicStatus("停止中…");
+      micLog("使用者按停止");
+      if(recog){ try{ recog.stop(); }catch(e){} }
+      if(currentSession && currentSession.finish){
+        var s=currentSession;
+        setTimeout(function(){ s.finish(); },1500);
+      }else{
+        micState="idle"; setMicUI(false);
+      }
+      return;
+    }
+    startRecognition(false);
+  }
+  function resetMic(){
+    clearTimeout(pendingStartTimer);
+    if(recog){ try{ recog.abort(); }catch(e){} recog=null; }
+    if(currentSession && currentSession.finish){
+      currentSession.userStopped=true;
+      currentSession.finish();
+    }
+    micState="idle"; lastEndAt=0; setMicUI(false);
+    setMicStatus("語音狀態已重置，按麥克風再說一筆");
+    micLog("手動重置語音狀態");
+    renderDiag();
+  }
+  function copyDiag(){
+    var text="語音記帳診斷\n"+$("diag").textContent+"\n"+micLogLines.join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(
+        function(){ toast("診斷紀錄已複製"); },
+        function(){ toast("複製失敗，請截圖診斷區"); });
+    }else{
+      toast("這個瀏覽器不支援複製，請截圖診斷區");
+    }
+  }
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden && (micState==="starting"||micState==="listening")){
+      micLog("頁面切到背景，停止這一輪避免卡死");
+      if(currentSession) currentSession.userStopped=true;
+      if(recog){ try{ recog.stop(); }catch(e){} }
+      if(currentSession && currentSession.finish){
+        var s=currentSession;
+        setTimeout(function(){ s.finish(); },800);
+      }
+    }
+  });
 
   /* ---------- 初始化 ---------- */
   var examples=["加油460","午餐120","停車50","買材料1280","咖啡85","薪水45000"];
-  var chipBox=$("exampleChips");
+  var chipBox=$("exampleChips"); chipBox.innerHTML="";
   examples.forEach(function(ex){
     var b=document.createElement("button");
     b.type="button"; b.className="chip"; b.textContent="試："+ex;
@@ -642,6 +847,8 @@
     chipBox.appendChild(b);
   });
   $("micBtn").addEventListener("click",toggleMic);
+  $("resetMicBtn").addEventListener("click",resetMic);
+  $("copyDiagBtn").addEventListener("click",copyDiag);
   $("parseBtn").addEventListener("click",function(){
     var v=$("textInput").value.trim();
     if(!v){ toast("先輸入一筆，例如加油460"); return; }
@@ -672,6 +879,7 @@
 
   buildCatChips();
   clearForm();
+  micLog("自我檢查："+(SR?"支援辨識":"不支援辨識")+"・"+(isIOS?"iPhone／iPad":"非 iOS")+"・"+(window.isSecureContext?"安全連線":"非安全連線"));
   renderDiag();
   render();
 })();
