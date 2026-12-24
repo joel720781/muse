@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>日語實用短句</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef0fb; --bg2:#e2e6f7; --card:#ffffff; --card2:#f4f5fd;
+    --ink:#1b1e33; --muted:#5d6280; --line:#d8dcf0;
+    --violet:#6c5ce7; --violet-ink:#ffffff; --cyan:#0e8fa8; --pink:#d94f7a;
+    --good:#1d9e6c; --warn:#c77d0a; --bad:#d64545;
+    --stage:#23265a; --stage2:#343a7d; --stage-ink:#f2f3ff; --stage-muted:#b9bde6;
+    --shadow:0 10px 30px rgba(43,45,110,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1024; --bg2:#141736; --card:#1a1d3d; --card2:#21254a;
+      --ink:#eceeff; --muted:#a6aad0; --line:#2e3260;
+      --violet:#8b7cff; --violet-ink:#14122e; --cyan:#4fd1e8; --pink:#ff7aa2;
+      --good:#3fd598; --warn:#ffb84d; --bad:#ff7a7a;
+      --stage:#1c1f4d; --stage2:#2b3070; --stage-ink:#f2f3ff; --stage-muted:#aab0e0;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"Noto Sans TC","Noto Sans JP",system-ui,sans-serif;
+    background:
+      radial-gradient(900px 420px at 85% -80px, var(--bg2), transparent 70%),
+      var(--bg);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{font:inherit; cursor:pointer; min-height:40px}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 56px}
+
+  /* ---------- hero ---------- */
+  .hero{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin:6px 0 18px}
+  .hero h1{font-size:clamp(28px,5vw,42px);margin:0 0 6px;font-weight:900;letter-spacing:.02em}
+  .hero h1 .jp{font-family:"Noto Sans JP",sans-serif;color:var(--violet)}
+  .hero p{margin:0;color:var(--muted);font-size:15px;line-height:1.6;max-width:560px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;box-shadow:var(--shadow);text-align:center;min-width:92px}
+  .stat b{display:block;font-size:22px;font-weight:900}
+  .stat span{font-size:12px;color:var(--muted)}
+
+  /* ---------- category chips ---------- */
+  .cats{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+  .cat{
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:999px;padding:8px 16px;font-weight:700;font-size:15px;
+    display:inline-flex;align-items:center;gap:8px;min-height:42px;
+  }
+  .cat .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .cat small{color:var(--muted);font-weight:500;font-size:12px}
+  .cat[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink)}
+  .cat[aria-pressed="true"] small{color:inherit;opacity:.8}
+
+  /* ---------- practice stage ---------- */
+  .stage{
+    background:linear-gradient(145deg,var(--stage),var(--stage2));
+    color:var(--stage-ink);border-radius:22px;padding:24px 22px 20px;
+    box-shadow:var(--shadow);position:relative;overflow:hidden;
+  }
+  .stage::after{
+    content:"話す";position:absolute;right:-6px;top:-28px;
+    font-family:"Noto Sans JP",sans-serif;font-weight:900;font-size:150px;
+    color:rgba(255,255,255,.06);pointer-events:none;line-height:1;
+  }
+  .stage-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+  .stage-cat{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--stage-muted)}
+  .stage-pos{font-size:13px;color:var(--stage-muted)}
+  .stage-jp{
+    font-family:"Noto Sans JP",sans-serif;font-weight:700;
+    font-size:clamp(26px,5.4vw,40px);line-height:1.45;margin:14px 0 4px;position:relative;z-index:1;
+  }
+  .stage-jp .hit{color:#7ef0c1}
+  .stage-jp .miss{opacity:.45}
+  .stage-kana{font-family:"Noto Sans JP",sans-serif;color:var(--stage-muted);font-size:16px;margin:0 0 2px;position:relative;z-index:1}
+  .stage-zh{font-size:17px;margin:0;position:relative;z-index:1}
+  .hidden-text{filter:blur(7px);user-select:none}
+  .stage-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;position:relative;z-index:1}
+  .btn{
+    border-radius:999px;border:1.5px solid rgba(255,255,255,.35);
+    background:transparent;color:var(--stage-ink);padding:9px 18px;font-weight:700;font-size:15px;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-mic{background:#ff5c7a;border-color:#ff5c7a;color:#fff;font-size:16px;padding:10px 24px}
+  .btn-mic.listening{background:#fff;color:#d63a58;border-color:#fff;animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,122,.55)}50%{box-shadow:0 0 0 12px rgba(255,92,122,0)}}
+  @media (prefers-reduced-motion: reduce){.btn-mic.listening{animation:none} html{scroll-behavior:auto}}
+  .btn svg{width:18px;height:18px;flex:none}
+  .result{margin-top:18px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px 16px;position:relative;z-index:1;display:none}
+  .result.show{display:block}
+  .result-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .score{font-size:40px;font-weight:900;line-height:1;min-width:96px}
+  .score small{font-size:15px;font-weight:700;opacity:.75}
+  .score.good{color:#7ef0c1}.score.warn{color:#ffd27e}.score.bad{color:#ff9d9d}
+  .heard{flex:1;min-width:200px}
+  .heard .lbl{font-size:12px;color:var(--stage-muted);letter-spacing:.1em}
+  .heard .txt{font-family:"Noto Sans JP",sans-serif;font-size:19px;font-weight:700;margin:2px 0}
+  .heard .fb{font-size:14px;color:var(--stage-muted)}
+  .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:#7ef0c1;width:0;transition:width .5s ease}
+  .stage-note{margin:14px 2px 0;font-size:13px;color:var(--muted);line-height:1.6}
+  .record-box{margin-top:12px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px 16px;position:relative;z-index:1;display:none}
+  .record-box.show{display:block}
+  .record-box p{margin:0 0 10px;font-size:14px;line-height:1.6;color:var(--stage-muted)}
+  .record-box audio{width:100%;margin-top:10px;display:none}
+  .record-box audio.show{display:block}
+  .btn[disabled]{opacity:.55;cursor:default}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 6px}
+  .toolbar h2{font-size:20px;margin:0;font-weight:900}
+  .toolbar .desc{color:var(--muted);font-size:14px;margin:0}
+  .tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px;align-items:center}
+  .search{
+    flex:1 1 200px;min-height:42px;border-radius:12px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);padding:8px 14px;font:inherit;font-size:15px;
+  }
+  .toggle{
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:999px;padding:8px 15px;font-weight:700;font-size:14px;min-height:42px;
+  }
+  .toggle[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  select.toggle{appearance:none;padding-right:15px}
+
+  /* ---------- phrase list ---------- */
+  .list{display:grid;grid-template-columns:1fr;gap:10px}
+  @media (min-width:720px){.list{grid-template-columns:1fr 1fr}}
+  .phrase{
+    background:var(--card);border:1.5px solid var(--line);border-radius:16px;
+    padding:14px 16px;display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;color:var(--ink);
+  }
+  .phrase.active{border-color:var(--violet);box-shadow:0 0 0 2px var(--violet) inset}
+  .phrase .num{
+    flex:none;width:30px;height:30px;border-radius:50%;margin-top:2px;
+    background:var(--card2);color:var(--muted);font-size:13px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .phrase .body{flex:1;min-width:0}
+  .phrase .jp{font-family:"Noto Sans JP",sans-serif;font-weight:700;font-size:18px;line-height:1.45}
+  .phrase .kana{font-family:"Noto Sans JP",sans-serif;color:var(--muted);font-size:13.5px;margin-top:1px}
+  .phrase .zh{font-size:14.5px;margin-top:3px}
+  .phrase .side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .listen{
+    width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);
+    background:var(--card2);color:var(--violet);display:flex;align-items:center;justify-content:center;padding:0;
+  }
+  .listen svg{width:18px;height:18px}
+  .badge{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:var(--card2);color:var(--muted)}
+  .badge.good{color:var(--good)} .badge.warn{color:var(--warn)} .badge.bad{color:var(--bad)}
+  .empty{color:var(--muted);text-align:center;padding:36px 0;font-size:15px}
+
+  .foot{margin-top:34px;color:var(--muted);font-size:13.5px;line-height:1.75;border-top:1px solid var(--line);padding-top:16px}
+  .foot b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <h1><span class="jp">話せる</span> 日語實用短句</h1>
+      <p>不背單字表，直接練出國真的會講的句子。先聽發音，再按麥克風跟著唸，馬上看你唸得跟原句有多像。</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>120</b><span>實用短句</span></div>
+      <div class="stat"><b id="statDone">0</b><span>已練習</span></div>
+      <div class="stat"><b id="statAvg">—</b><span>平均相似度</span></div>
+    </div>
+  </header>
+
+  <nav class="cats" id="cats" aria-label="場景分類"></nav>
+
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="stage-top">
+      <span class="stage-cat" id="stageCat"></span>
+      <span class="stage-pos" id="stagePos"></span>
+    </div>
+    <p class="stage-jp" id="stageJp"></p>
+    <p class="stage-kana" id="stageKana"></p>
+    <p class="stage-zh" id="stageZh"></p>
+    <div class="stage-btns">
+      <button class="btn" id="btnListen" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <span id="listenLabel">聽發音</span>
+      </button>
+      <button class="btn" id="btnSlow" type="button"><span id="slowLabel">慢速聽</span></button>
+      <button class="btn btn-mic" id="btnMic" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+        <span id="micLabel">跟著唸</span>
+      </button>
+      <button class="btn" id="btnRecordToggle" type="button">錄音比對</button>
+      <button class="btn" id="btnNext" type="button">下一句 →</button>
+      <button class="btn" id="btnRandom" type="button">隨機一句</button>
+    </div>
+    <div class="result" id="result">
+      <div class="result-row">
+        <div class="score" id="score">—<small> 分</small></div>
+        <div class="heard">
+          <div class="lbl">辨識到你唸的是</div>
+          <div class="txt" id="heardTxt"></div>
+          <div class="fb" id="feedback"></div>
+        </div>
+      </div>
+      <div class="bar"><i id="barFill"></i></div>
+    </div>
+    <div class="record-box" id="recordBox">
+      <p id="recordMsg">語音辨識在這台裝置被中斷了。改用錄音比對：錄下自己唸的，再跟原音輪流聽，一樣能抓出哪裡不像。</p>
+      <div class="stage-btns" style="margin-top:0">
+        <button class="btn" id="btnRecord" type="button">開始錄音</button>
+        <button class="btn" id="btnRecordListen" type="button">聽原音對照</button>
+      </div>
+      <audio id="recordAudio" controls></audio>
+    </div>
+    <audio id="phraseAudio" preload="none"></audio>
+  </section>
+  <p class="stage-note" id="micNote"></p>
+
+  <div class="toolbar">
+    <h2 id="listTitle"></h2>
+    <p class="desc" id="listDesc"></p>
+  </div>
+  <div class="tools">
+    <input class="search" id="search" type="search" placeholder="搜尋中文或日文，例如：廁所、カード" aria-label="搜尋短句">
+    <button class="toggle" id="togZh" type="button" aria-pressed="false">遮住中文</button>
+    <button class="toggle" id="togKana" type="button" aria-pressed="false">遮住假名</button>
+    <select class="toggle" id="filter" aria-label="篩選練習狀態">
+      <option value="all">全部句子</option>
+      <option value="todo">還沒練的</option>
+      <option value="done">練過的</option>
+    </select>
+  </div>
+
+  <div class="list" id="list"></div>
+  <p class="empty" id="empty" hidden>沒有符合的句子，換個關鍵字試試。</p>
+
+  <footer class="foot">
+    <b>怎麼練最有效：</b>先聽兩遍，跟著唸到 90 分以上再換下一句；遮住中文，看日文直接唸出來，是最接近真實出國的練法。<br>
+    <b>關於分數：</b>分數是「語音辨識出的文字跟原句有多像」，不是專業發音評分。唸得含糊但辨識猜對也會高分，所以聽原音對照還是很重要。發音是預錄音檔，電腦和手機按了都有聲音。語音辨識需要麥克風權限和網路，Chrome／Edge 最穩；iPhone 按「跟著唸」後等按鈕變成「聆聽中」再開口，若辨識被系統中斷會自動切到「錄音比對」，錄自己唸的跟原音輪流聽，也可以直接按「錄音比對」跳過辨識。
+  </footer>
+</div>
+
+<script>
+var DATA = [
+{ id:"airport", name:"機場・出國", color:"#4f8ff7",
+  desc:"報到、登機、入境，落地前先把這 20 句唸順。",
+  phrases:[
+    ["すみません、チェックインはどこですか。","すみません、ちぇっくいんは どこですか","請問，報到櫃檯在哪裡？"],
+    ["予約しています。名前はチェンです。","よやくしています。なまえは ちぇんです","我有預約，名字是陳。（換成你的姓）"],
+    ["パスポートです。","ぱすぽーとです","這是我的護照。"],
+    ["荷物を預けたいです。","にもつを あずけたいです","我想託運行李。"],
+    ["窓側の席をお願いします。","まどがわの せきを おねがいします","請給我靠窗的座位。"],
+    ["通路側の席をお願いします。","つうろがわの せきを おねがいします","請給我靠走道的座位。"],
+    ["手荷物は一つだけです。","てにもつは ひとつだけです","隨身行李只有一件。"],
+    ["搭乗口はどこですか。","とうじょうぐちは どこですか","登機門在哪裡？"],
+    ["搭乗は何時からですか。","とうじょうは なんじからですか","幾點開始登機？"],
+    ["飛行機は遅れていますか。","ひこうきは おくれていますか","班機有延誤嗎？"],
+    ["乗り継ぎの時間は十分ですか。","のりつぎの じかんは じゅうぶんですか","轉機的時間夠嗎？"],
+    ["観光で来ました。","かんこうで きました","我是來觀光的。"],
+    ["三日間滞在します。","みっかかん たいざいします","我會停留三天。"],
+    ["荷物が出てきません。","にもつが でてきません","我的行李還沒出來。"],
+    ["スーツケースが壊れています。","すーつけーすが こわれています","我的行李箱壞了。"],
+    ["両替はどこでできますか。","りょうがえは どこで できますか","哪裡可以換錢？"],
+    ["SIMカードを買いたいです。","しむかーどを かいたいです","我想買 SIM 卡。"],
+    ["市内行きのバスはどこですか。","しないいきの ばすは どこですか","往市區的巴士在哪裡搭？"],
+    ["免税店はどこですか。","めんぜいてんは どこですか","免稅店在哪裡？"],
+    ["入国審査はどこですか。","にゅうこくしんさは どこですか","入境審查在哪裡？"]
+  ]},
+{ id:"hotel", name:"飯店・住宿", color:"#9b6ef3",
+  desc:"入住、早餐、房間出問題，櫃檯溝通全靠這幾句。",
+  phrases:[
+    ["予約しています。名前はチェンです。","よやくしています。なまえは ちぇんです","我有預約，名字是陳。（換成你的姓）"],
+    ["チェックインをお願いします。","ちぇっくいんを おねがいします","我要辦理入住。"],
+    ["早く着きました。荷物を預かってもらえますか。","はやく つきました。にもつを あずかって もらえますか","我提早到了，可以先寄放行李嗎？"],
+    ["部屋は禁煙でお願いします。","へやは きんえんで おねがいします","房間要禁菸房，拜託了。"],
+    ["朝食は何時からですか。","ちょうしょくは なんじからですか","早餐幾點開始？"],
+    ["朝食はどこで食べますか。","ちょうしょくは どこで たべますか","早餐在哪裡吃？"],
+    ["Wi-Fiのパスワードを教えてください。","わいふぁいの ぱすわーどを おしえてください","請告訴我 Wi-Fi 密碼。"],
+    ["部屋の鍵を忘れました。","へやの かぎを わすれました","我忘記帶房間鑰匙了。"],
+    ["エアコンが動きません。","えあこんが うごきません","冷氣不會動。"],
+    ["お湯が出ません。","おゆが でません","沒有熱水出來。"],
+    ["タオルをもう一枚ください。","たおるを もういちまい ください","請再給我一條毛巾。"],
+    ["部屋を掃除してください。","へやを そうじしてください","請打掃房間。"],
+    ["掃除はしなくて大丈夫です。","そうじは しなくて だいじょうぶです","不用打掃沒關係。"],
+    ["もう一泊延ばしたいです。","もういっぱく のばしたいです","我想再多住一晚。"],
+    ["チェックアウトは何時ですか。","ちぇっくあうとは なんじですか","退房是幾點？"],
+    ["荷物を宅配便で送りたいです。","にもつを たくはいびんで おくりたいです","我想用宅急便寄行李。"],
+    ["近くにコンビニはありますか。","ちかくに こんびには ありますか","附近有便利商店嗎？"],
+    ["タクシーを呼んでください。","たくしーを よんでください","請幫我叫計程車。"],
+    ["領収書をください。","りょうしゅうしょを ください","請給我收據。"],
+    ["ありがとうございました。また来ます。","ありがとうございました。また きます","謝謝你們，我會再來的。"]
+  ]},
+{ id:"transport", name:"交通・搭車", color:"#2fb8a6",
+  desc:"電車、巴士、計程車，問路搭車不求人。",
+  phrases:[
+    ["この電車は新宿に行きますか。","この でんしゃは しんじゅくに いきますか","這班電車有到新宿嗎？（換站名就能問任何站）"],
+    ["新宿駅へはどう行けばいいですか。","しんじゅくえきへは どう いけば いいですか","去新宿站要怎麼走？"],
+    ["切符はどこで買えますか。","きっぷは どこで かえますか","車票在哪裡買？"],
+    ["一日乗車券はありますか。","いちにち じょうしゃけんは ありますか","有一日乘車券嗎？"],
+    ["ICカードにチャージしたいです。","あいしーかーどに ちゃーじしたいです","我想幫 IC 卡加值。"],
+    ["何番線ですか。","なんばんせんですか","是幾號月台？"],
+    ["次の電車は何時ですか。","つぎの でんしゃは なんじですか","下一班電車是幾點？"],
+    ["乗り換えはどこですか。","のりかえは どこですか","要在哪裡換車？"],
+    ["このバスは京都駅に行きますか。","この ばすは きょうとえきに いきますか","這班巴士有到京都車站嗎？"],
+    ["降りる駅を教えてください。","おりる えきを おしえてください","請告訴我該在哪一站下車。"],
+    ["すみません、降ります。","すみません、おります","不好意思，我要下車。（借過時說）"],
+    ["次の駅で降ります。","つぎの えきで おります","我下一站下車。"],
+    ["タクシー乗り場はどこですか。","たくしー のりばは どこですか","計程車招呼站在哪裡？"],
+    ["ホテルまでお願いします。","ほてるまで おねがいします","請載我到飯店。（換地點就能用）"],
+    ["ここで止めてください。","ここで とめてください","請在這裡停車。"],
+    ["料金はいくらですか。","りょうきんは いくらですか","車資多少錢？"],
+    ["レンタカーを借りたいです。","れんたかーを かりたいです","我想租車。"],
+    ["駐車場はどこですか。","ちゅうしゃじょうは どこですか","停車場在哪裡？"],
+    ["電車は遅れていますか。","でんしゃは おくれていますか","電車有延誤嗎？"],
+    ["終電は何時ですか。","しゅうでんは なんじですか","末班車是幾點？"]
+  ]},
+{ id:"travel", name:"旅遊常見", color:"#f27d4f",
+  desc:"拍照、問路、身體不舒服，旅途中隨時用得上。",
+  phrases:[
+    ["すみません、写真を撮ってもらえますか。","すみません、しゃしんを とって もらえますか","不好意思，可以幫我拍照嗎？"],
+    ["トイレはどこですか。","といれは どこですか","廁所在哪裡？"],
+    ["ここはどこですか。","ここは どこですか","這裡是哪裡？"],
+    ["地図で教えてください。","ちずで おしえてください","請在地圖上指給我看。"],
+    ["おすすめの場所はありますか。","おすすめの ばしょは ありますか","有推薦的地方嗎？"],
+    ["何時まで開いていますか。","なんじまで あいていますか","營業到幾點？"],
+    ["入場料はいくらですか。","にゅうじょうりょうは いくらですか","門票多少錢？"],
+    ["チケットを二枚ください。","ちけっとを にまい ください","請給我兩張票。"],
+    ["予約が必要ですか。","よやくが ひつようですか","需要預約嗎？"],
+    ["日本語があまり分かりません。","にほんごが あまり わかりません","我日文不太懂。"],
+    ["もう一度ゆっくり言ってください。","もういちど ゆっくり いってください","請再慢慢說一次。"],
+    ["英語を話せる人はいますか。","えいごを はなせる ひとは いますか","有人會說英文嗎？"],
+    ["助けてください。","たすけてください","請幫幫我。"],
+    ["気分が悪いです。","きぶんが わるいです","我身體不舒服。"],
+    ["病院はどこですか。","びょういんは どこですか","醫院在哪裡？"],
+    ["薬局はどこですか。","やっきょくは どこですか","藥局在哪裡？"],
+    ["落とし物をしました。","おとしものを しました","我掉了東西。"],
+    ["財布をなくしました。","さいふを なくしました","我的錢包不見了。"],
+    ["充電器を貸してもらえますか。","じゅうでんきを かして もらえますか","可以借我充電器嗎？"],
+    ["天気がいいですね。","てんきが いいですね","天氣真好呢。（跟店員閒聊開場）"]
+  ]},
+{ id:"shopping", name:"購物・買東西", color:"#e8578a",
+  desc:"試穿、免稅、刷卡，買東西的關鍵句都在這。",
+  phrases:[
+    ["これを見せてください。","これを みせてください","請讓我看這個。"],
+    ["試着してもいいですか。","しちゃくしても いいですか","可以試穿嗎？"],
+    ["Mサイズはありますか。","えむさいずは ありますか","有 M 號嗎？"],
+    ["別の色はありますか。","べつの いろは ありますか","有別的顏色嗎？"],
+    ["いくらですか。","いくらですか","多少錢？"],
+    ["少し安くなりますか。","すこし やすく なりますか","可以便宜一點嗎？"],
+    ["免税できますか。","めんぜい できますか","可以免稅嗎？"],
+    ["カードで払えますか。","かーどで はらえますか","可以刷卡嗎？"],
+    ["現金で払います。","げんきんで はらいます","我付現金。"],
+    ["袋をください。","ふくろを ください","請給我袋子。"],
+    ["袋はいりません。","ふくろは いりません","不用袋子。"],
+    ["プレゼント用に包んでください。","ぷれぜんとように つつんでください","請幫我包裝成禮物。"],
+    ["返品できますか。","へんぴん できますか","可以退貨嗎？"],
+    ["交換できますか。","こうかん できますか","可以換貨嗎？"],
+    ["在庫はありますか。","ざいこは ありますか","還有庫存嗎？"],
+    ["これと同じものはありますか。","これと おなじものは ありますか","有跟這個一樣的嗎？"],
+    ["おすすめはどれですか。","おすすめは どれですか","你推薦哪一個？"],
+    ["全部でいくらですか。","ぜんぶで いくらですか","全部多少錢？"],
+    ["レシートをください。","れしーとを ください","請給我收據明細。"],
+    ["考えてから来ます。","かんがえてから きます","我考慮一下再來。"]
+  ]},
+{ id:"food", name:"餐廳・便利商店", color:"#e8a33d",
+  desc:"點餐、結帳、外帶，吃飯買東西直接開口。",
+  phrases:[
+    ["メニューをください。","めにゅーを ください","請給我菜單。"],
+    ["二人です。","ふたりです","我們兩位。"],
+    ["予約していません。入れますか。","よやくしていません。はいれますか","我沒預約，可以進去嗎？"],
+    ["おすすめは何ですか。","おすすめは なんですか","有什麼推薦的？"],
+    ["これをください。","これを ください","請給我這個。（指著菜單說，萬用句）"],
+    ["同じものをもう一つください。","おなじものを もうひとつ ください","同樣的再來一份。"],
+    ["辛くしないでください。","からく しないでください","請不要做辣。"],
+    ["卵は入っていますか。","たまごは はいっていますか","裡面有蛋嗎？（過敏原確認）"],
+    ["水をください。","みずを ください","請給我水。"],
+    ["お会計をお願いします。","おかいけいを おねがいします","我要結帳。"],
+    ["別々に払えますか。","べつべつに はらえますか","可以分開付嗎？"],
+    ["持ち帰りでお願いします。","もちかえりで おねがいします","我要外帶。"],
+    ["温めてください。","あたためてください","請幫我加熱。（便利商店）"],
+    ["箸をください。","はしを ください","請給我筷子。"],
+    ["スプーンをください。","すぷーんを ください","請給我湯匙。"],
+    ["トイレを借りてもいいですか。","といれを かりても いいですか","可以借用廁所嗎？"],
+    ["注文したものがまだ来ていません。","ちゅうもんしたものが まだ きていません","我點的東西還沒來。"],
+    ["とても美味しかったです。","とても おいしかったです","非常好吃。"],
+    ["ごちそうさまでした。","ごちそうさまでした","謝謝招待，我吃飽了。"],
+    ["ベジタリアン向けの料理はありますか。","べじたりあんむけの りょうりは ありますか","有素食的料理嗎？"]
+  ]}
+];
+
+var state = {
+  cat: 0, idx: 0,
+  hideZh: false, hideKana: false,
+  query: "", filter: "all",
+  best: {},        // key "cat:idx" -> best score
+  listening: false
+};
+
+function $(id){ return document.getElementById(id); }
+function key(c,i){ return c+":"+i; }
+function curCat(){ return DATA[state.cat]; }
+function curPhrase(){ return curCat().phrases[state.idx]; }
+
+/* ---------- categories ---------- */
+function renderCats(){
+  var html = "";
+  DATA.forEach(function(c, ci){
+    var done = c.phrases.filter(function(_, i){ return state.best[key(ci,i)] != null; }).length;
+    html += '<button type="button" class="cat" data-cat="'+ci+'" aria-pressed="'+(ci===state.cat)+'">'
+      + '<span class="dot" style="background:'+c.color+'"></span>' + c.name
+      + '<small>'+done+'/'+c.phrases.length+'</small></button>';
+  });
+  $("cats").innerHTML = html;
+  Array.prototype.forEach.call($("cats").children, function(btn){
+    btn.addEventListener("click", function(){
+      stopPhraseAudio();
+      state.cat = +btn.getAttribute("data-cat");
+      state.idx = 0;
+      renderAll();
+    });
+  });
+}
+
+/* ---------- stage ---------- */
+function renderStage(){
+  var c = curCat(), p = curPhrase();
+  $("stageCat").textContent = c.name;
+  $("stagePos").textContent = "第 " + (state.idx+1) + " / " + c.phrases.length + " 句";
+  $("stageJp").textContent = p[0];
+  $("stageKana").textContent = p[1];
+  $("stageKana").className = "stage-kana" + (state.hideKana ? " hidden-text" : "");
+  $("stageZh").textContent = p[2];
+  $("stageZh").className = "stage-zh" + (state.hideZh ? " hidden-text" : "");
+  $("result").className = "result";
+  updateListenUI();
+  $("listTitle").textContent = c.name + "・20 句";
+  $("listDesc").textContent = c.desc;
+}
+
+/* ---------- list ---------- */
+function scoreClass(s){ return s>=85 ? "good" : (s>=60 ? "warn" : "bad"); }
+
+function renderList(){
+  var c = curCat(), html = "", shown = 0;
+  c.phrases.forEach(function(p, i){
+    var best = state.best[key(state.cat,i)];
+    if (state.filter === "todo" && best != null) return;
+    if (state.filter === "done" && best == null) return;
+    if (state.query){
+      var q = state.query.toLowerCase();
+      if ((p[0]+p[1]+p[2]).toLowerCase().indexOf(q) === -1) return;
+    }
+    shown++;
+    html += '<div class="phrase'+(i===state.idx?" active":"")+'" data-i="'+i+'" role="button" tabindex="0" aria-label="練習第 '+(i+1)+' 句">'
+      + '<span class="num">'+(i+1)+'</span>'
+      + '<span class="body">'
+      +   '<span class="jp">'+p[0]+'</span>'
+      +   '<div class="kana'+(state.hideKana?" hidden-text":"")+'">'+p[1]+'</div>'
+      +   '<div class="zh'+(state.hideZh?" hidden-text":"")+'">'+p[2]+'</div>'
+      + '</span>'
+      + '<span class="side">'
+      +   '<button type="button" class="listen" data-listen="'+i+'" aria-label="聽第 '+(i+1)+' 句發音">'
+      +     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>'
+      +   '</button>'
+      +   (best != null ? '<span class="badge '+scoreClass(best)+'">最佳 '+best+'</span>' : '<span class="badge">未練</span>')
+      + '</span></div>';
+  });
+  $("list").innerHTML = html;
+  $("empty").hidden = shown > 0;
+  Array.prototype.forEach.call($("list").querySelectorAll(".phrase"), function(el){
+    el.addEventListener("click", function(e){
+      var i = +el.getAttribute("data-i");
+      if (e.target.closest("[data-listen]")){ playPhrase(state.cat, i, 1); return; }
+      selectPhrase(i, true);
+    });
+    el.addEventListener("keydown", function(e){
+      if (e.key === "Enter" || e.key === " "){ e.preventDefault(); selectPhrase(+el.getAttribute("data-i"), true); }
+    });
+  });
+}
+
+function renderStats(){
+  var keys = Object.keys(state.best);
+  $("statDone").textContent = keys.length;
+  if (keys.length){
+    var sum = keys.reduce(function(a,k){ return a + state.best[k]; }, 0);
+    $("statAvg").textContent = Math.round(sum/keys.length);
+  } else $("statAvg").textContent = "—";
+}
+
+function renderAll(){ renderCats(); renderStage(); renderList(); renderStats(); }
+
+function selectPhrase(i, scroll){
+  stopPhraseAudio();
+  state.idx = i;
+  renderStage(); renderList();
+  if (scroll) $("stage").scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+/* ---------- 發音：預錄音檔 ----------
+   不用裝置的 speechSynthesis：電腦版瀏覽器／App 內建瀏覽器常沒有日文語音，
+   按了完全沒聲音。120 句都預先錄成 mp3 放在 assets/audio/，任何裝置都能播。 */
+var phraseAudio = $("phraseAudio");
+var nowPlaying = null;   /* {cat, idx, rate} */
+function audioSrc(c, i){
+  return "assets/audio/" + DATA[c].id + "-" + (i + 1 < 10 ? "0" : "") + (i + 1) + ".mp3";
+}
+function applyRate(){
+  if (!nowPlaying) return;
+  phraseAudio.playbackRate = nowPlaying.rate;
+  phraseAudio.preservesPitch = true;
+  phraseAudio.webkitPreservesPitch = true;
+}
+function updateListenUI(){
+  var playing = nowPlaying && !phraseAudio.paused && !phraseAudio.ended &&
+                nowPlaying.cat === state.cat && nowPlaying.idx === state.idx;
+  $("listenLabel").textContent = playing && nowPlaying.rate === 1 ? "播放中…" : "聽發音";
+  $("slowLabel").textContent = playing && nowPlaying.rate !== 1 ? "慢速播放中…" : "慢速聽";
+}
+function playPhrase(c, i, rate){
+  nowPlaying = { cat: c, idx: i, rate: rate };
+  var src = audioSrc(c, i);
+  if (phraseAudio.getAttribute("src") !== src){
+    phraseAudio.src = src;
+  } else {
+    try { phraseAudio.currentTime = 0; } catch (e) {}
+  }
+  applyRate();
+  var p = phraseAudio.play();
+  if (p && p.catch) p.catch(function(){
+    updateListenUI();
+    $("micNote").textContent = "發音沒播出來，再按一次「聽發音」；還是不行請檢查裝置音量。";
+  });
+  updateListenUI();
+}
+function speakCurrent(rate){ playPhrase(state.cat, state.idx, rate); }
+function stopPhraseAudio(){
+  if (!phraseAudio.paused) phraseAudio.pause();
+  updateListenUI();
+}
+phraseAudio.addEventListener("loadedmetadata", applyRate);
+phraseAudio.addEventListener("playing", updateListenUI);
+phraseAudio.addEventListener("pause", updateListenUI);
+phraseAudio.addEventListener("ended", updateListenUI);
+phraseAudio.addEventListener("error", function(){
+  if (phraseAudio.getAttribute("src"))
+    $("micNote").textContent = "發音檔載入失敗，檢查網路後再按一次「聽發音」。";
+});
+$("btnListen").addEventListener("click", function(){ speakCurrent(1); });
+$("btnSlow").addEventListener("click", function(){ speakCurrent(0.6); });
+$("btnRecordToggle").addEventListener("click", function(){
+  stopPhraseAudio();
+  $("recordBox").className = "record-box show";
+  if (!$("recordAudio").getAttribute("src"))
+    $("recordMsg").textContent = "錄下自己唸的，再按「聽原音對照」輪流聽，抓哪個音不一樣。不用語音辨識，iPhone 也能用。";
+  $("recordBox").scrollIntoView({behavior:"smooth", block:"nearest"});
+});
+$("btnNext").addEventListener("click", function(){
+  selectPhrase((state.idx+1) % curCat().phrases.length, false);
+});
+$("btnRandom").addEventListener("click", function(){
+  stopPhraseAudio();
+  var c = Math.floor(Math.random()*DATA.length);
+  var i = Math.floor(Math.random()*DATA[c].phrases.length);
+  state.cat = c; state.idx = i;
+  renderAll();
+});
+
+/* ---------- speech recognition & scoring ---------- */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/* iPhone 的 App 內瀏覽器辨識常被系統直接中斷（aborted），重試太多次只是讓人等；
+   iPhone 只自動重試一次，不行就立刻切到錄音比對。 */
+function maxRecogAttempt(){ return isIOS ? 1 : 2; }
+if (!SR){
+  $("micNote").textContent = "這個瀏覽器不支援語音辨識評分。按「錄音比對」錄下自己唸的跟原音比對；用 Chrome／Edge 開啟則可自動評分。";
+} else {
+  $("micNote").textContent = isIOS
+    ? "iPhone：按「跟著唸」後等按鈕變成「聆聽中」再唸，第一次會跳出麥克風權限，請按允許。若辨識被系統中斷，會自動切到「錄音比對」，錄自己唸的跟原音輪流聽。"
+    : "按「跟著唸」後等按鈕變成「聆聽中」再唸日文，第一次會跳出麥克風權限，請按允許。";
+}
+
+function normalize(s){
+  return s.replace(/[\s。、,.!?！？「」『』・…ー~〜]/g,"")
+          .replace(/ワイファイ/g,"Wi-Fi").replace(/シム/g,"SIM").replace(/アイシー/g,"IC")
+          .toLowerCase();
+}
+/* LCS length + matched positions in target */
+function lcs(a, b){
+  var m=a.length, n=b.length, dp=[], i, j;
+  for(i=0;i<=m;i++){ dp.push(new Array(n+1).fill(0)); }
+  for(i=m-1;i>=0;i--) for(j=n-1;j>=0;j--)
+    dp[i][j] = a[i]===b[j] ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j], dp[i][j+1]);
+  var hit={}, x=0, y=0;
+  while(x<m && y<n){
+    if(a[x]===b[y]){ hit[x]=true; x++; y++; }
+    else if(dp[x+1][y] >= dp[x][y+1]) x++; else y++;
+  }
+  return { len: dp[0][0], hit: hit };
+}
+function similarity(target, heard){
+  if(!target.length || !heard.length) return 0;
+  var l = lcs(target, heard).len;
+  return Math.round(200*l/(target.length+heard.length));
+}
+
+var recog = null;
+var recogState = "idle";   /* idle | starting | listening | ending */
+var recogAttempt = 0;
+var recogTarget = null;    /* {cat, idx} captured at tap time */
+
+function setMicUI(mode){
+  var btn = $("btnMic");
+  if (mode === "starting"){
+    btn.className = "btn btn-mic listening"; btn.disabled = true;
+    $("micLabel").textContent = "啟動麥克風…";
+  } else if (mode === "listening"){
+    btn.className = "btn btn-mic listening"; btn.disabled = false;
+    $("micLabel").textContent = "聆聽中…現在唸（按一下結束）";
+  } else {
+    btn.className = "btn btn-mic"; btn.disabled = false;
+    $("micLabel").textContent = "跟著唸";
+  }
+}
+function showResultMsg(scoreHtml, txt, fb){
+  $("result").className = "result show";
+  $("score").innerHTML = scoreHtml;
+  $("score").className = "score";
+  $("heardTxt").textContent = txt;
+  $("feedback").textContent = fb || "";
+  $("barFill").style.width = "0";
+}
+
+function startRecognition(attempt){
+  recogAttempt = attempt;
+  recogState = "starting";
+  setMicUI("starting");
+  if (attempt === 0){
+    recogTarget = { cat: state.cat, idx: state.idx };
+    $("recordBox").className = "record-box";
+    showResultMsg("…", "啟動麥克風中，等按鈕變成「聆聽中」再唸。", "");
+  } else {
+    showResultMsg("…", "辨識被系統中斷，自動重試中…等「聆聽中」出現再唸一次。", "");
+  }
+
+  var r = new SR();
+  recog = r;
+  r.lang = "ja-JP";
+  r.continuous = false;
+  /* iOS Safari 常因 interimResults / 多個候選結果直接 aborted，
+     iPhone 上用最單純的設定；重試時所有平台都降為單純設定。 */
+  var simple = isIOS || attempt > 0;
+  r.interimResults = !simple;
+  r.maxAlternatives = simple ? 1 : 3;
+
+  var finalText = "", interimText = "", settled = false;
+  var watchdog = setTimeout(function(){
+    if (settled || recog !== r || recogState !== "starting") return;
+    try { r.abort(); } catch (e) {}
+    if (attempt < maxRecogAttempt()){ settled = true; recogState = "ending";
+      setTimeout(function(){ startRecognition(attempt + 1); }, 450);
+    } else {
+      settled = true; recogState = "idle"; setMicUI("idle");
+      showResultMsg("—", "麥克風啟動逾時。先改用下方「錄音比對」跟原音輪流聽，或稍後再按一次「跟著唸」。", "");
+      $("recordBox").className = "record-box show";
+    }
+  }, 5000);
+
+  function capturedText(){ return finalText || interimText; }
+
+  r.onstart = function(){
+    if (recog !== r) return;
+    clearTimeout(watchdog);
+    recogState = "listening";
+    setMicUI("listening");
+    showResultMsg("…", "請唸出上面的句子，唸完停一下會自動評分。", "");
+  };
+  r.onaudiostart = function(){
+    if (recog !== r || recogState !== "starting") return;
+    recogState = "listening";
+    setMicUI("listening");
+  };
+  r.onresult = function(e){
+    if (recog !== r) return;
+    var p = DATA[recogTarget.cat].phrases[recogTarget.idx];
+    for (var i = e.resultIndex; i < e.results.length; i++){
+      var res = e.results[i];
+      var bestAlt = res[0].transcript, bestScore = -1;
+      for (var a = 0; a < res.length; a++){
+        var sc = Math.max(similarity(normalize(p[0]), normalize(res[a].transcript)),
+                          similarity(normalize(p[1]), normalize(res[a].transcript)));
+        if (sc > bestScore){ bestScore = sc; bestAlt = res[a].transcript; }
+      }
+      if (res.isFinal) finalText = bestAlt; else interimText = bestAlt;
+    }
+    var t = capturedText();
+    if (t) $("heardTxt").textContent = t;
+  };
+  r.onerror = function(e){
+    if (recog !== r || settled) return;
+    clearTimeout(watchdog);
+    var err = e.error || "";
+    /* aborted 多半是系統搶走音訊（TTS、連點、App 內瀏覽器），
+       有抓到文字就直接評分，沒有就自動重試，不要把錯誤丟給使用者。 */
+    if (err === "aborted" || err === "no-speech"){
+      if (capturedText()){
+        /* 交給 onend 評分；若 Safari 不送 onend，0.6 秒後自己評 */
+        setTimeout(function(){
+          if (!settled && recog === r){
+            settled = true; recogState = "idle"; setMicUI("idle");
+            showScore(capturedText(), recogTarget);
+          }
+        }, 600);
+        return;
+      }
+      if (attempt < maxRecogAttempt()){
+        settled = true;
+        recogState = "ending";
+        setTimeout(function(){ startRecognition(attempt + 1); }, 450 + attempt * 400);
+        return;
+      }
+    }
+    settled = true;
+    recogState = "idle";
+    setMicUI("idle");
+    var msg = {
+      "not-allowed":"麥克風權限被拒絕。請到瀏覽器／App 設定允許麥克風，再按一次「跟著唸」。",
+      "service-not-allowed":"這個瀏覽器不允許語音辨識服務。可以改用下方「錄音比對」跟原音輪流聽。",
+      "no-speech":"沒聽到聲音。等按鈕變成「聆聽中」再唸，靠近麥克風一點。",
+      "audio-capture":"找不到麥克風，請確認裝置有麥克風且沒被其他 App 占用。",
+      "network":"語音辨識需要網路，請確認連線後再試。",
+      "aborted":"辨識連續被系統中斷（iPhone 的 App 內瀏覽器常見）。先改用下方「錄音比對」跟原音輪流聽，或稍後再按一次「跟著唸」。"
+    }[err] || "辨識發生問題（" + err + "），再按一次「跟著唸」試試。";
+    showResultMsg("—", msg, "");
+    if (err === "aborted" || err === "service-not-allowed" || err === "audio-capture"){
+      $("recordBox").className = "record-box show";
+    }
+  };
+  r.onend = function(){
+    if (recog !== r || settled) return;
+    clearTimeout(watchdog);
+    settled = true;
+    recogState = "idle";
+    setMicUI("idle");
+    var t = capturedText();
+    if (t) showScore(t, recogTarget);
+    else if (/^(請唸出|啟動|辨識被)/.test($("heardTxt").textContent)){
+      /* 沒出聲就結束（Safari 常見）：自動重試，再不行給錄音回放 */
+      if (attempt < maxRecogAttempt()){
+        recogState = "ending";
+        setTimeout(function(){ startRecognition(attempt + 1); }, 450);
+      } else {
+        showResultMsg("—", "沒辨識到聲音。等「聆聽中」出現再唸，或改用下方「錄音比對」。", "");
+        $("recordBox").className = "record-box show";
+      }
+    }
+  };
+  try {
+    r.start();
+  } catch (err) {
+    /* InvalidStateError：前一個辨識還沒完全結束，稍等自動重試 */
+    if (attempt < maxRecogAttempt()){
+      setTimeout(function(){ startRecognition(attempt + 1); }, 500);
+    } else {
+      recogState = "idle"; setMicUI("idle");
+      showResultMsg("—", "麥克風還沒準備好，稍等一秒再按「跟著唸」。", "");
+    }
+  }
+}
+
+$("btnMic").addEventListener("click", function(){
+  if (!SR){
+    $("micNote").textContent = "這個瀏覽器不支援語音辨識，請改用「錄音比對」跟原音輪流聽。";
+    $("recordBox").className = "record-box show";
+    return;
+  }
+  if (recogState === "starting" || recogState === "ending") return; /* 防連點把辨識 abort 掉 */
+  if (recogState === "listening" && recog){ recog.stop(); return; }
+  /* 原音還在播時先停，但不要在同一瞬間啟動辨識，iOS 會 aborted */
+  if (!phraseAudio.paused){
+    stopPhraseAudio();
+    recogState = "starting"; setMicUI("starting");
+    setTimeout(function(){ startRecognition(0); }, 350);
+    return;
+  }
+  startRecognition(0);
+});
+
+/* ---------- 錄音回放（辨識不可用時的備援，也可直接按「錄音比對」） ---------- */
+var mediaRec = null, recChunks = [], recStream = null;
+$("btnRecordListen").addEventListener("click", function(){ speakCurrent(1); });
+$("recordAudio").addEventListener("error", function(){
+  if ($("recordAudio").getAttribute("src"))
+    $("recordMsg").textContent = "這段錄音播不出來，請按「再錄一次」重錄。";
+});
+function pickRecMime(){
+  /* iPhone 只認 mp4/aac；桌面 Chrome 用 webm/opus。明確指定，
+     不要讓瀏覽器自己挑到播放器不認得的格式。 */
+  var cands = isIOS ? ["audio/mp4", "audio/aac"]
+                    : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+  for (var i = 0; i < cands.length; i++)
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(cands[i])) return cands[i];
+  return "";
+}
+$("btnRecord").addEventListener("click", function(){
+  var btn = this;
+  if (mediaRec && mediaRec.state === "recording"){ mediaRec.stop(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+    $("recordMsg").textContent = "這個瀏覽器連錄音也不支援。先按「聽發音」跟著唸出聲，錄音比對請換 Safari／Chrome 開啟。";
+    return;
+  }
+  stopPhraseAudio();
+  btn.disabled = true; btn.textContent = "啟動麥克風…";
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    recStream = stream; recChunks = [];
+    var mime = pickRecMime();
+    mediaRec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    mediaRec.ondataavailable = function(e){ if (e.data && e.data.size) recChunks.push(e.data); };
+    mediaRec.onstop = function(){
+      btn.disabled = false; btn.textContent = "再錄一次";
+      if (recStream) recStream.getTracks().forEach(function(t){ t.stop(); });
+      var blob = new Blob(recChunks, { type: mediaRec.mimeType || mime || "audio/mp4" });
+      var audio = $("recordAudio");
+      if (blob.size < 1024){
+        audio.removeAttribute("src"); audio.className = "";
+        $("recordMsg").textContent = "錄到的聲音太短，沒錄到。按「再錄一次」，等按鈕變成「錄音中」再唸，唸完再按停止。";
+        return;
+      }
+      /* iPhone 的 App 內瀏覽器播 blob: 網址的錄音常直接顯示「錯誤」，
+         改轉成 data URL 再給播放器。也不要自動播放，iOS 會擋下並顯示錯誤，
+         讓使用者自己按播放鍵。 */
+      var reader = new FileReader();
+      reader.onload = function(){
+        audio.src = reader.result;
+        audio.className = "show";
+        $("recordMsg").textContent = "錄好了。按下方播放鍵聽自己的，再按「聽原音對照」，聽聽哪個音不一樣。";
+      };
+      reader.onerror = function(){
+        $("recordMsg").textContent = "錄音處理失敗，請按「再錄一次」。";
+      };
+      reader.readAsDataURL(blob);
+    };
+    mediaRec.start(250);   /* 分段送出資料，iOS 上比較不會錄完是空的 */
+    btn.disabled = false; btn.textContent = "錄音中…唸完按停止";
+    $("recordMsg").textContent = "錄音中，唸出上面的句子，唸完按停止。";
+  }).catch(function(){
+    btn.disabled = false; btn.textContent = "開始錄音";
+    $("recordMsg").textContent = "麥克風權限被拒絕。請到瀏覽器／App 設定允許麥克風後再錄。";
+  });
+});
+
+function showScore(heardRaw, target){
+  var tc = target ? target.cat : state.cat;
+  var ti2 = target ? target.idx : state.idx;
+  var p = DATA[tc].phrases[ti2];
+  var heard = normalize(heardRaw);
+  var scoreJp = similarity(normalize(p[0]), heard);
+  var scoreKana = similarity(normalize(p[1]), heard);
+  var score = Math.max(scoreJp, scoreKana);
+
+  /* highlight matched characters of the displayed sentence */
+  var targetNorm = normalize(p[0]);
+  var hit = lcs(targetNorm, heard).hit;
+  var html = "", ti = 0;
+  for (var i=0;i<p[0].length;i++){
+    var ch = p[0][i];
+    if (/[\s。、,.!?！？]/.test(ch)){ html += ch; continue; }
+    html += '<span class="'+(hit[ti] ? "hit" : "miss")+'">'+ch+'</span>';
+    ti++;
+  }
+  if (tc === state.cat && ti2 === state.idx) $("stageJp").innerHTML = html;
+
+  $("result").className = "result show";
+  $("score").innerHTML = score + "<small> 分</small>";
+  $("score").className = "score " + scoreClass(score);
+  $("heardTxt").textContent = heardRaw;
+  $("feedback").textContent =
+    score >= 95 ? "幾乎完全一樣，這句可以畢業了，換下一句。" :
+    score >= 85 ? "很接近！看上面變淡的字，那幾個音再唸清楚一點。" :
+    score >= 60 ? "聽得出大意。先按慢速聽一遍，跟著節奏再唸一次。" :
+                  "差得有點多。先聽發音、看著假名一小段一小段跟唸。";
+  $("barFill").style.width = score + "%";
+  $("barFill").style.background = score>=85 ? "#7ef0c1" : (score>=60 ? "#ffd27e" : "#ff9d9d");
+
+  var k = key(tc, ti2);
+  if (state.best[k] == null || score > state.best[k]) state.best[k] = score;
+  renderCats(); renderList(); renderStats();
+}
+
+/* ---------- tools ---------- */
+$("search").addEventListener("input", function(e){ state.query = e.target.value.trim(); renderList(); });
+$("filter").addEventListener("change", function(e){ state.filter = e.target.value; renderList(); });
+$("togZh").addEventListener("click", function(){
+  state.hideZh = !state.hideZh;
+  this.setAttribute("aria-pressed", state.hideZh);
+  renderStage(); renderList();
+});
+$("togKana").addEventListener("click", function(){
+  state.hideKana = !state.hideKana;
+  this.setAttribute("aria-pressed", state.hideKana);
+  renderStage(); renderList();
+});
+
+renderAll();
+</script>
+</body>
+</html>

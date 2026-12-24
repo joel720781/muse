@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>語音記帳 GitHub 測試版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#0d1026; --bg2:#151936; --card:#1a1f42; --card2:#212754;
+    --line:#323a75; --text:#eef0ff; --muted:#a7add6; --faint:#7c83b5;
+    --violet:#8b7cf6; --blue:#4f8ef7; --cyan:#38c8d8; --green:#3ecf8e;
+    --red:#fb7185; --amber:#fbbf24; --radius:18px;
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--text);
+    font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+    background:
+      radial-gradient(900px 480px at 85% -10%, rgba(139,124,246,.35), transparent 60%),
+      radial-gradient(700px 420px at -10% 10%, rgba(79,142,247,.28), transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer;min-height:40px}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:6px}
+  h1{font-size:26px;margin:0;font-weight:900;letter-spacing:.02em}
+  h1 .tag{font-size:12px;font-weight:700;color:#c9c2ff;background:rgba(139,124,246,.22);
+    border:1px solid rgba(139,124,246,.55);border-radius:999px;padding:3px 10px;vertical-align:4px;margin-left:8px;white-space:nowrap}
+  .sub{color:var(--muted);font-size:13.5px;line-height:1.6;margin:6px 0 0;max-width:560px}
+  .head-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 14px;
+    font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:7px}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:linear-gradient(135deg,var(--violet),var(--blue));border-color:transparent;color:#fff}
+  .btn svg{width:16px;height:16px;flex:none}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 14px}
+  .sum{background:rgba(26,31,66,.82);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+  .sum .k{font-size:12.5px;color:var(--muted);font-weight:700}
+  .sum .v{font-size:clamp(19px,4.6vw,27px);font-weight:900;margin-top:3px;font-variant-numeric:tabular-nums}
+  .sum .v small{font-size:13px;color:var(--faint);font-weight:700;margin-right:2px}
+  .v.exp{color:var(--red)} .v.inc{color:var(--green)} .v.bal{color:var(--cyan)}
+  .card{background:rgba(26,31,66,.88);border:1px solid var(--line);border-radius:22px;padding:20px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 4px;font-weight:900}
+  .card .hint{color:var(--muted);font-size:13px;line-height:1.65;margin:0}
+  /* mic */
+  .mic-zone{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 0 2px}
+  .mic-btn{width:118px;height:118px;border-radius:50%;border:none;color:#fff;position:relative;
+    background:radial-gradient(circle at 32% 28%,#b3a6ff,var(--violet) 45%,var(--blue));
+    box-shadow:0 14px 38px rgba(99,102,241,.5),inset 0 2px 8px rgba(255,255,255,.45);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .mic-btn svg{width:40px;height:40px}
+  .mic-btn span{font-size:13px;font-weight:900;letter-spacing:.14em}
+  .mic-btn.listening{animation:pulse 1.25s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(139,124,246,.55),0 14px 38px rgba(99,102,241,.5)}
+    50%{box-shadow:0 0 0 22px rgba(139,124,246,0),0 14px 38px rgba(99,102,241,.5)}}
+  @media (prefers-reduced-motion:reduce){.mic-btn.listening{animation:none}}
+  .mic-status{margin-top:14px;font-size:14.5px;font-weight:700;min-height:22px}
+  .mic-status.err{color:var(--amber)}
+  .transcript{color:var(--muted);font-size:13.5px;min-height:20px;margin-top:2px;word-break:break-all}
+  .say{margin-top:10px;font-size:14px;color:var(--muted)}
+  .say b{color:#fff;background:rgba(56,200,216,.16);border:1px solid rgba(56,200,216,.45);
+    border-radius:8px;padding:1px 8px;font-weight:900}
+  .text-row{display:flex;gap:8px;margin-top:16px}
+  .text-row input{flex:1;min-width:0;background:#11142f;border:1px solid var(--line);border-radius:12px;
+    padding:11px 14px;font-size:16px;outline:none}
+  .text-row input:focus{border-color:var(--violet)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{border:1px solid var(--line);background:#141838;color:var(--muted);border-radius:999px;
+    padding:7px 13px;font-size:13.5px;font-weight:700;min-height:36px}
+  .chip:active{color:#fff;border-color:var(--violet)}
+  .diag{margin-top:14px;font-size:12.5px;color:var(--faint);line-height:1.7;border-top:1px dashed var(--line);padding-top:10px}
+  .diag b{color:var(--muted)}
+  /* confirm form */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field.full{grid-column:1/-1}
+  .field label{font-size:12.5px;font-weight:700;color:var(--muted)}
+  .field input,.field select{background:#11142f;border:1px solid var(--line);border-radius:12px;
+    padding:11px 13px;font-size:16px;outline:none;width:100%}
+  .field input:focus,.field select:focus{border-color:var(--violet)}
+  .field input.amount{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:#11142f;border:1px solid var(--line);
+    border-radius:12px;padding:4px;gap:4px}
+  .seg button{border:none;background:transparent;border-radius:9px;font-weight:900;color:var(--muted);padding:8px}
+  .seg button.on-exp{background:rgba(251,113,133,.22);color:#fda4af}
+  .seg button.on-inc{background:rgba(62,207,142,.2);color:#6ee7b7}
+  .cat-chips{display:flex;flex-wrap:wrap;gap:7px}
+  .cat-chip{border:1px solid var(--line);background:#141838;color:var(--muted);border-radius:999px;
+    padding:7px 14px;font-size:14px;font-weight:700;min-height:38px}
+  .cat-chip.on{background:linear-gradient(135deg,var(--violet),var(--blue));color:#fff;border-color:transparent}
+  .parsed-note{margin-top:12px;font-size:13.5px;color:var(--cyan);min-height:20px;font-weight:700}
+  .save-row{display:flex;gap:8px;margin-top:6px}
+  .save-btn{flex:1;border:none;border-radius:14px;padding:14px;font-size:16.5px;font-weight:900;color:#fff;
+    background:linear-gradient(135deg,var(--violet),var(--blue));box-shadow:0 10px 26px rgba(99,102,241,.4)}
+  .ghost-btn{border:1px solid var(--line);background:transparent;border-radius:14px;padding:14px 16px;font-weight:700;color:var(--muted)}
+  /* stats + list */
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .toolbar h2{margin:0}
+  .month-row{display:flex;gap:8px;align-items:center}
+  .month-row input{background:#11142f;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;color-scheme:dark}
+  .stat{margin-top:14px}
+  .stat-top{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
+  .stat-top b{font-weight:900}
+  .stat-top .amt{font-weight:900;font-variant-numeric:tabular-nums}
+  .bar{height:9px;border-radius:99px;background:#11142f;margin:6px 0 5px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--cyan))}
+  .stat-subs{color:var(--muted);font-size:12.5px;line-height:1.7}
+  .empty{color:var(--faint);text-align:center;padding:26px 10px;font-size:14px;line-height:1.8}
+  .entry{display:flex;gap:12px;align-items:center;padding:13px 2px;border-bottom:1px solid rgba(50,58,117,.55)}
+  .entry:last-child{border-bottom:none}
+  .entry .dot{width:42px;height:42px;border-radius:13px;flex:none;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:15px;background:rgba(139,124,246,.18);color:#c9c2ff;border:1px solid rgba(139,124,246,.4)}
+  .entry.inc .dot{background:rgba(62,207,142,.14);color:#6ee7b7;border-color:rgba(62,207,142,.4)}
+  .entry .main{flex:1;min-width:0}
+  .entry .t{font-weight:900;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry .t .major{color:var(--muted);font-weight:700;font-size:13px}
+  .entry .d{color:var(--faint);font-size:12.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entry .amt{font-weight:900;font-size:16.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .entry .amt.exp{color:var(--red)} .entry .amt.inc{color:var(--green)}
+  .icon-btn{border:1px solid var(--line);background:#141838;border-radius:10px;width:38px;height:38px;
+    display:flex;align-items:center;justify-content:center;color:var(--muted);flex:none;padding:0}
+  .icon-btn svg{width:16px;height:16px}
+  .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:#232a5e;border:1px solid var(--violet);color:#fff;
+    border-radius:12px;padding:11px 18px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  footer{color:var(--faint);font-size:12.5px;line-height:1.8;text-align:center;margin-top:6px}
+  @media (max-width:560px){
+    .summary{grid-template-columns:repeat(3,1fr);gap:7px}
+    .sum{padding:11px 10px}.sum .k{font-size:11.5px}
+    .form-grid{grid-template-columns:1fr 1fr}
+    .card{padding:16px}
+    h1{font-size:23px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>語音記帳<span class="tag">GitHub 測試版</span></h1>
+      <p class="sub">獨立單檔版，<b style="color:#fbbf24">尚未上傳到 GitHub</b>：先按「下載 HTML」拿到 index.html，放進你的 GitHub repo 開 Pages，再用 Chrome／Safari 開，就能測麥克風是不是被 Muse 內嵌頁面擋住。帳本存在這台裝置的瀏覽器裡，不與空間那版同步。</p>
+    </div>
+    <div class="head-btns">
+      <button class="btn primary" id="exportBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+        匯出 Excel
+      </button>
+      <button class="btn" id="downloadBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+        下載 HTML
+      </button>
+    </div>
+  </header>
+
+  <section class="summary" aria-label="本期總覽">
+    <div class="sum"><div class="k" id="sumExpK">本月支出</div><div class="v exp"><small>NT$</small><span id="sumExp">0</span></div></div>
+    <div class="sum"><div class="k" id="sumIncK">本月收入</div><div class="v inc"><small>NT$</small><span id="sumInc">0</span></div></div>
+    <div class="sum"><div class="k">結餘</div><div class="v bal"><small>NT$</small><span id="sumBal">0</span></div></div>
+  </section>
+
+  <section class="card">
+    <div class="mic-zone">
+      <button class="mic-btn" id="micBtn" type="button" aria-label="開始語音記帳">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+        <span id="micLabel">點我說話</span>
+      </button>
+      <div class="mic-status" id="micStatus">按麥克風，直接說一筆</div>
+      <div class="transcript" id="transcript"></div>
+      <div class="say">試著說 <b>加油 460</b>，會自動歸到「交通 › 加油」</div>
+    </div>
+    <div class="text-row">
+      <input id="textInput" type="text" placeholder="也可以打字：加油460、午餐120、買材料1280" autocomplete="off">
+      <button class="btn primary" id="parseBtn" type="button">解析</button>
+    </div>
+    <div class="chips" id="exampleChips"></div>
+    <div class="diag" id="diag"></div>
+  </section>
+
+  <section class="card" id="confirmCard">
+    <h2 id="formTitle">確認這一筆</h2>
+    <p class="hint">大項是固定分類，小項自己填（例如交通底下的加油、停車）。語音解析後都能在這裡改。</p>
+    <div class="form-grid">
+      <div class="field">
+        <label>收支</label>
+        <div class="seg" id="typeSeg">
+          <button type="button" data-type="expense">支出</button>
+          <button type="button" data-type="income">收入</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="amountInput">金額（元）</label>
+        <input class="amount" id="amountInput" type="number" inputmode="decimal" min="0" step="1" placeholder="0">
+      </div>
+      <div class="field full">
+        <label>大項</label>
+        <div class="cat-chips" id="catChips"></div>
+      </div>
+      <div class="field">
+        <label for="subInput">小項（自己填）</label>
+        <input id="subInput" type="text" placeholder="例如：加油、停車、午餐" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="dateInput">日期</label>
+        <input id="dateInput" type="date">
+      </div>
+      <div class="field full">
+        <label for="noteInput">備註（可留空）</label>
+        <input id="noteInput" type="text" placeholder="例如：員林加油站、跟朋友吃" autocomplete="off">
+      </div>
+    </div>
+    <div class="parsed-note" id="parsedNote"></div>
+    <div class="save-row">
+      <button class="save-btn" id="saveBtn" type="button">儲存這一筆</button>
+      <button class="ghost-btn" id="clearBtn" type="button">清空</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="toolbar">
+      <h2>分類統計</h2>
+      <div class="month-row">
+        <input type="month" id="monthInput" aria-label="選擇月份">
+        <button class="btn" id="allMonthBtn" type="button">全部</button>
+      </div>
+    </div>
+    <div id="stats"></div>
+  </section>
+
+  <section class="card">
+    <div class="toolbar"><h2>帳目明細</h2><span class="hint" id="countHint"></span></div>
+    <div id="list"></div>
+  </section>
+
+  <footer>匯出的是真正的 .xlsx（帳目明細＋分類統計兩個工作表），Excel 直接開。<br>「下載 HTML」會存下這個單檔，改名 index.html 放進 GitHub repo 開 Pages 就能測。</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var CATEGORIES = ["餐飲","交通","購物","居住","醫療","娛樂","材料","工作","收入","其他"];
+  /* keyword -> [大項, 小項, 收支]；順序有意義：具體的排前面（買材料先於買） */
+  var RULES = [
+    ["加油","交通","加油"],["停車","交通","停車"],["高鐵","交通","高鐵"],["台鐵","交通","台鐵"],
+    ["火車","交通","火車"],["捷運","交通","捷運"],["公車","交通","公車"],["客運","交通","客運"],
+    ["計程車","交通","計程車"],["uber","交通","Uber"],["過路費","交通","過路費"],["etc","交通","ETC"],
+    ["機車保養","交通","機車保養"],["汽車保養","交通","汽車保養"],["換機油","交通","換機油"],
+    ["輪胎","交通","輪胎"],["洗車","交通","洗車"],["車票","交通","車票"],["機票","交通","機票"],
+    ["早餐","餐飲","早餐"],["午餐","餐飲","午餐"],["晚餐","餐飲","晚餐"],["宵夜","餐飲","宵夜"],
+    ["咖啡","餐飲","咖啡"],["飲料","餐飲","飲料"],["手搖","餐飲","飲料"],["便當","餐飲","便當"],
+    ["外送","餐飲","外送"],["餐廳","餐飲","餐廳"],["火鍋","餐飲","火鍋"],["燒烤","餐飲","燒烤"],
+    ["麵包","餐飲","麵包"],["蛋糕","餐飲","蛋糕"],["甜點","餐飲","甜點"],["水果","餐飲","水果"],
+    ["買菜","餐飲","買菜"],["吃飯","餐飲","吃飯"],["聚餐","餐飲","聚餐"],
+    ["材料","材料","材料"],["麵粉","材料","麵粉"],["奶油","材料","奶油"],["鮮奶油","材料","鮮奶油"],
+    ["雞蛋","材料","雞蛋"],["巧克力","材料","巧克力"],["開心果","材料","開心果"],["花生","材料","花生"],
+    ["夏威夷豆","材料","夏威夷豆"],["砂糖","材料","砂糖"],["包裝","材料","包裝"],["紙盒","材料","紙盒"],
+    ["禮盒","材料","禮盒"],["原料","材料","原料"],["進貨","材料","進貨"],
+    ["房租","居住","房租"],["租金","居住","租金"],["水電","居住","水電"],["電費","居住","電費"],
+    ["水費","居住","水費"],["瓦斯","居住","瓦斯"],["網路","居住","網路"],["手機費","居住","手機費"],
+    ["電話費","居住","電話費"],["管理費","居住","管理費"],["房貸","居住","房貸"],
+    ["看醫生","醫療","看醫生"],["診所","醫療","診所"],["醫院","醫療","醫院"],["牙醫","醫療","牙醫"],
+    ["買藥","醫療","買藥"],["藥局","醫療","藥局"],["掛號","醫療","掛號"],["健檢","醫療","健檢"],
+    ["電影","娛樂","電影"],["遊戲","娛樂","遊戲"],["旅遊","娛樂","旅遊"],["住宿","娛樂","住宿"],
+    ["ktv","娛樂","KTV"],["唱歌","娛樂","唱歌"],["門票","娛樂","門票"],["健身","娛樂","健身"],
+    ["衣服","購物","衣服"],["鞋子","購物","鞋子"],["蝦皮","購物","蝦皮"],["網購","購物","網購"],
+    ["日用品","購物","日用品"],["衛生紙","購物","衛生紙"],["洗髮精","購物","洗髮精"],
+    ["薪水","收入","薪水","income"],["薪資","收入","薪資","income"],["獎金","收入","獎金","income"],
+    ["收入","收入","收入","income"],["利息","收入","利息","income"],["股息","收入","股息","income"],
+    ["退款","收入","退款","income"],["賣出","收入","賣出","income"],["訂單收入","收入","訂單收入","income"],
+    ["廣告","工作","廣告"],["運費","工作","運費"],["寄件","工作","寄件"],["宅配","工作","宅配"],
+    ["列印","工作","列印"],["工具","工作","工具"],["軟體","工作","軟體"],["訂閱","工作","訂閱"],
+    ["買","購物","購物"]
+  ];
+  var STORE_KEY = "voice-ledger-github-test-v1";
+  var entries = load();
+  var form = { type:"expense", category:"其他", editingId:null };
+  var monthFilter = currentMonth();
+
+  function $(id){ return document.getElementById(id); }
+  function load(){
+    try{ var raw = localStorage.getItem(STORE_KEY); var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; }
+    catch(e){ return []; }
+  }
+  function persist(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
+    catch(e){ toast("瀏覽器擋住本機儲存，這筆只留在目前頁面"); }
+  }
+  function pad(n){ return (n<10?"0":"")+n; }
+  function todayStr(d){ d = d || new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function currentMonth(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1); }
+  function fmt(n){ return Math.round(n).toLocaleString("zh-TW"); }
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- 解析：加油460 → 交通 / 加油 / 460 ---------- */
+  var CN_DIGITS = {"零":0,"一":1,"二":2,"兩":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9};
+  function chineseNumber(s){
+    var total=0, section=0, num=0, seen=false;
+    var units={"十":10,"百":100,"千":1000,"萬":10000};
+    for(var i=0;i<s.length;i++){
+      var c=s[i];
+      if(c in CN_DIGITS){ num=CN_DIGITS[c]; seen=true; }
+      else if(c in units){
+        var u=units[c];
+        if(u===10000){ section=(section+num)*u; total+=section; section=0; }
+        else{ section += (num===0?1:num)*u; }
+        num=0; seen=true;
+      }
+    }
+    return seen ? total+section+num : null;
+  }
+  function parseUtterance(raw){
+    var text = (raw||"").trim();
+    if(!text) return null;
+    var lower = text.toLowerCase();
+    var date = todayStr();
+    var d = new Date();
+    if(/前天/.test(text)){ d.setDate(d.getDate()-2); date=todayStr(d); }
+    else if(/昨天|昨日/.test(text)){ d.setDate(d.getDate()-1); date=todayStr(d); }
+    else if(/明天/.test(text)){ d.setDate(d.getDate()+1); date=todayStr(d); }
+
+    var amount = null;
+    var nums = text.replace(/,/g,"").match(/\d+(?:\.\d+)?/g);
+    if(nums && nums.length) amount = parseFloat(nums[nums.length-1]);
+    if(amount===null){
+      var cn = text.match(/[零一二兩三四五六七八九十百千萬]+(?=\s*(?:元|塊|塊錢)?\s*$)/) ||
+               text.match(/[零一二兩三四五六七八九十百千萬]{2,}/);
+      if(cn) amount = chineseNumber(cn[0]);
+    }
+
+    var category="其他", sub="", type="expense", matched="";
+    for(var i=0;i<RULES.length;i++){
+      if(lower.indexOf(RULES[i][0])!==-1){
+        matched=RULES[i][0]; category=RULES[i][1]; sub=RULES[i][2];
+        if(RULES[i][3]==="income") type="income";
+        break;
+      }
+    }
+    if(!sub){
+      sub = text
+        .replace(/今天|昨天|昨日|前天|明天/g,"")
+        .replace(/\d+(?:\.\d+)?\s*(元|塊錢|塊)?/g,"")
+        .replace(/[零一二兩三四五六七八九十百千萬]+(元|塊錢|塊)?$/,"")
+        .replace(/^(我|剛剛|剛|花了|花|支出|付了|付|用了|用|買了|買|收到|收入是|是)+/g,"")
+        .replace(/(花了|支出|付了|用了)$/g,"")
+        .replace(/[\s，。、]/g,"").trim();
+      if(!sub) sub = "未命名";
+    }
+    if(/收到|進帳|入帳/.test(text) && category==="其他"){ category="收入"; type="income"; }
+    return { type:type, category:category, sub:sub, amount:amount, date:date, raw:text, matched:matched };
+  }
+
+  function applyParsed(p, sourceLabel){
+    if(!p) return;
+    form.type = p.type; form.category = p.category; form.editingId = null;
+    $("subInput").value = p.sub;
+    $("amountInput").value = (p.amount===null ? "" : p.amount);
+    $("dateInput").value = p.date;
+    $("noteInput").value = "";
+    $("formTitle").textContent = "確認這一筆";
+    $("parsedNote").textContent =
+      (sourceLabel||"解析結果")+"：「"+p.raw+"」→ "+(p.type==="income"?"收入":"支出")+
+      "・大項 "+p.category+"・小項 "+p.sub+(p.amount===null?"・金額沒聽到，請補上":"・NT$ "+fmt(p.amount));
+    syncFormUI();
+    $("confirmCard").scrollIntoView({behavior:"smooth", block:"center"});
+    if(p.amount===null) $("amountInput").focus();
+  }
+
+  /* ---------- 表單 ---------- */
+  function buildCatChips(){
+    var box = $("catChips"); box.innerHTML="";
+    CATEGORIES.forEach(function(c){
+      var b=document.createElement("button");
+      b.type="button"; b.className="cat-chip"; b.textContent=c; b.dataset.cat=c;
+      b.addEventListener("click",function(){
+        form.category=c;
+        if(c==="收入") form.type="income";
+        else if(form.type==="income" && c!=="收入") form.type="expense";
+        syncFormUI();
+      });
+      box.appendChild(b);
+    });
+  }
+  function syncFormUI(){
+    var chips=$("catChips").children;
+    for(var i=0;i<chips.length;i++) chips[i].classList.toggle("on", chips[i].dataset.cat===form.category);
+    var seg=$("typeSeg").children;
+    for(var j=0;j<seg.length;j++){
+      var on = seg[j].dataset.type===form.type;
+      seg[j].className = on ? (form.type==="income"?"on-inc":"on-exp") : "";
+    }
+    $("saveBtn").textContent = form.editingId ? "更新這一筆" : "儲存這一筆";
+  }
+  function clearForm(){
+    form={type:"expense",category:"其他",editingId:null};
+    $("subInput").value=""; $("amountInput").value=""; $("noteInput").value="";
+    $("dateInput").value=todayStr(); $("parsedNote").textContent="";
+    $("formTitle").textContent="確認這一筆"; syncFormUI();
+  }
+  function saveEntry(){
+    var amount=parseFloat($("amountInput").value);
+    var sub=$("subInput").value.trim();
+    if(!sub){ toast("小項還沒填，例如加油、午餐"); $("subInput").focus(); return; }
+    if(!(amount>0)){ toast("金額要大於 0"); $("amountInput").focus(); return; }
+    var data={
+      id: form.editingId || ("e"+Date.now()+Math.floor(Math.random()*9999)),
+      type:form.type, category:form.category, sub:sub, amount:amount,
+      date:$("dateInput").value||todayStr(), note:$("noteInput").value.trim()
+    };
+    if(form.editingId){
+      entries=entries.map(function(e){ return e.id===form.editingId?data:e; });
+      toast("已更新："+data.category+" › "+data.sub+" NT$ "+fmt(data.amount));
+    }else{
+      entries.unshift(data);
+      toast("已記下："+data.category+" › "+data.sub+" NT$ "+fmt(data.amount));
+    }
+    persist(); clearForm(); render();
+  }
+
+  /* ---------- 顯示 ---------- */
+  function visibleEntries(){
+    var list=entries.slice().sort(function(a,b){ return a.date<b.date?1:(a.date>b.date?-1:0); });
+    if(monthFilter) list=list.filter(function(e){ return e.date.slice(0,7)===monthFilter; });
+    return list;
+  }
+  function render(){
+    var list=visibleEntries();
+    var exp=0, inc=0;
+    list.forEach(function(e){ if(e.type==="income") inc+=e.amount; else exp+=e.amount; });
+    $("sumExp").textContent=fmt(exp); $("sumInc").textContent=fmt(inc);
+    $("sumBal").textContent=fmt(inc-exp);
+    var label = monthFilter ? (monthFilter.slice(0,4)+" 年 "+parseInt(monthFilter.slice(5),10)+" 月") : "全部";
+    $("sumExpK").textContent=label+"支出"; $("sumIncK").textContent=label+"收入";
+    $("countHint").textContent=list.length?("共 "+list.length+" 筆"):"";
+
+    /* 統計：大項底下展開小項 */
+    var byCat={};
+    list.filter(function(e){return e.type!=="income";}).forEach(function(e){
+      if(!byCat[e.category]) byCat[e.category]={total:0,subs:{}};
+      byCat[e.category].total+=e.amount;
+      byCat[e.category].subs[e.sub]=(byCat[e.category].subs[e.sub]||0)+e.amount;
+    });
+    var cats=Object.keys(byCat).sort(function(a,b){return byCat[b].total-byCat[a].total;});
+    var stats=$("stats");
+    if(!cats.length){
+      stats.innerHTML='<div class="empty">這個期間還沒有支出。<br>說一句「加油 460」就會出現在這裡。</div>';
+    }else{
+      stats.innerHTML=cats.map(function(c){
+        var g=byCat[c];
+        var pct=exp>0?Math.round(g.total/exp*100):0;
+        var subs=Object.keys(g.subs).sort(function(a,b){return g.subs[b]-g.subs[a];})
+          .map(function(s){return s+" NT$ "+fmt(g.subs[s]);}).join("　·　");
+        return '<div class="stat"><div class="stat-top"><b>'+escapeHtml(c)+'</b>'+
+          '<span class="amt">NT$ '+fmt(g.total)+' <span style="color:var(--faint);font-size:12px">'+pct+'%</span></span></div>'+
+          '<div class="bar"><i style="width:'+Math.max(pct,2)+'%"></i></div>'+
+          '<div class="stat-subs">'+escapeHtml(subs)+'</div></div>';
+      }).join("");
+    }
+
+    var box=$("list");
+    if(!list.length){
+      box.innerHTML='<div class="empty">還沒有帳目。按上面麥克風說第一筆，或點範例試解析。</div>';
+      return;
+    }
+    box.innerHTML=list.map(function(e){
+      var isInc=e.type==="income";
+      return '<div class="entry'+(isInc?" inc":"")+'">'+
+        '<div class="dot">'+escapeHtml(e.category.slice(0,2))+'</div>'+
+        '<div class="main"><div class="t">'+escapeHtml(e.sub)+' <span class="major">'+escapeHtml(e.category)+'</span></div>'+
+        '<div class="d">'+escapeHtml(e.date)+(e.note?"　·　"+escapeHtml(e.note):"")+'</div></div>'+
+        '<div class="amt '+(isInc?"inc":"exp")+'">'+(isInc?"+":"−")+'NT$ '+fmt(e.amount)+'</div>'+
+        '<button class="icon-btn" type="button" data-edit="'+e.id+'" aria-label="編輯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>'+
+        '<button class="icon-btn" type="button" data-del="'+e.id+'" aria-label="刪除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>'+
+        '</div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("[data-del]"),function(b){
+      b.addEventListener("click",function(){
+        var e=entries.filter(function(x){return x.id===b.dataset.del;})[0];
+        entries=entries.filter(function(x){return x.id!==b.dataset.del;});
+        persist(); render();
+        toast("已刪除"+(e?"："+e.category+" › "+e.sub:""));
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-edit]"),function(b){
+      b.addEventListener("click",function(){
+        var e=entries.filter(function(x){return x.id===b.dataset.edit;})[0];
+        if(!e) return;
+        form={type:e.type,category:e.category,editingId:e.id};
+        $("subInput").value=e.sub; $("amountInput").value=e.amount;
+        $("dateInput").value=e.date; $("noteInput").value=e.note||"";
+        $("formTitle").textContent="編輯這一筆"; $("parsedNote").textContent="";
+        syncFormUI();
+        $("confirmCard").scrollIntoView({behavior:"smooth",block:"center"});
+      });
+    });
+  }
+  function escapeHtml(s){
+    return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  /* ---------- 匯出 Excel (.xlsx) ---------- */
+  function exportExcel(){
+    var list=visibleEntries();
+    if(!list.length){ toast("這個期間沒有帳目可匯出"); return; }
+    if(typeof XLSX==="undefined"){
+      /* CDN 沒載到時退回 CSV，Excel 一樣打得開 */
+      var rows=[["日期","收支","大項","小項","金額","備註"]].concat(list.map(function(e){
+        return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.note||""];
+      }));
+      var csv="\ufeff"+rows.map(function(r){
+        return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(",");
+      }).join("\r\n");
+      downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),"語音記帳-"+(monthFilter||"全部")+".csv");
+      toast("Excel 元件沒載入，已改匯出 CSV（Excel 可開）");
+      return;
+    }
+    var detail=[["日期","收支","大項","小項","金額","備註"]].concat(list.map(function(e){
+      return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.note||""];
+    }));
+    var byCat={};
+    list.forEach(function(e){
+      var key=e.category+"|"+e.sub+"|"+e.type;
+      if(!byCat[key]) byCat[key]={category:e.category,sub:e.sub,type:e.type,total:0,count:0};
+      byCat[key].total+=e.amount; byCat[key].count++;
+    });
+    var statRows=[["大項","小項","收支","筆數","合計金額"]].concat(
+      Object.keys(byCat).map(function(k){return byCat[k];})
+        .sort(function(a,b){return b.total-a.total;})
+        .map(function(g){return [g.category,g.sub,g.type==="income"?"收入":"支出",g.count,g.total];})
+    );
+    var wb=XLSX.utils.book_new();
+    var ws1=XLSX.utils.aoa_to_sheet(detail);
+    ws1["!cols"]=[{wch:13},{wch:8},{wch:10},{wch:16},{wch:13},{wch:28}];
+    var ws2=XLSX.utils.aoa_to_sheet(statRows);
+    ws2["!cols"]=[{wch:10},{wch:16},{wch:8},{wch:8},{wch:14}];
+    XLSX.utils.book_append_sheet(wb,ws1,"帳目明細");
+    XLSX.utils.book_append_sheet(wb,ws2,"分類統計");
+    XLSX.writeFile(wb,"語音記帳-"+(monthFilter||"全部")+".xlsx");
+    toast("已匯出 Excel（.xlsx），含明細與分類統計");
+  }
+  function downloadBlob(blob,name){
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+  }
+  function downloadHtml(){
+    var html="<!doctype html>\n"+document.documentElement.outerHTML;
+    downloadBlob(new Blob([html],{type:"text/html;charset=utf-8"}),"index.html");
+    toast("已下載 index.html，放進 GitHub repo 開 Pages 即可");
+  }
+
+  /* ---------- 語音辨識 ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var recog=null, listening=false;
+  function setMicStatus(msg,isErr){
+    var el=$("micStatus"); el.textContent=msg; el.classList.toggle("err",!!isErr);
+  }
+  function renderDiag(){
+    var parts=[];
+    parts.push("<b>環境檢查：</b>"+(window.isSecureContext?"安全連線（https／本機）":"非安全連線，瀏覽器可能擋麥克風"));
+    parts.push(SR?"瀏覽器支援語音辨識":"<b>這個瀏覽器不支援語音辨識</b>，請改用 Chrome 或 Safari，或先用打字解析");
+    parts.push("在 Muse 內嵌頁面若被擋，同一檔案放 GitHub Pages 用外部瀏覽器開再測，就能分清楚是不是內嵌的問題");
+    $("diag").innerHTML=parts.join("　·　");
+  }
+  function toggleMic(){
+    if(listening && recog){ recog.stop(); return; }
+    if(!SR){
+      setMicStatus("這個瀏覽器不支援語音辨識，請用 Chrome／Safari 開，或先打字解析",true);
+      return;
+    }
+    recog=new SR();
+    recog.lang="zh-TW"; recog.interimResults=true; recog.continuous=false; recog.maxAlternatives=1;
+    var finalText="";
+    recog.onstart=function(){
+      listening=true;
+      $("micBtn").classList.add("listening"); $("micLabel").textContent="聆聽中";
+      setMicStatus("正在聽…說完停一下就好，再按一次可停止");
+      $("transcript").textContent="";
+    };
+    recog.onresult=function(ev){
+      var interim="";
+      for(var i=ev.resultIndex;i<ev.results.length;i++){
+        if(ev.results[i].isFinal) finalText+=ev.results[i][0].transcript;
+        else interim+=ev.results[i][0].transcript;
+      }
+      $("transcript").textContent="聽到："+(finalText+interim);
+    };
+    recog.onerror=function(ev){
+      var map={
+        "not-allowed":"麥克風權限被拒絕。若在 Muse 內嵌頁面，多半是內嵌擋住；請到 GitHub Pages 版用 Chrome／Safari 開，並允許麥克風。",
+        "service-not-allowed":"辨識服務被系統擋住。若在 Muse 內嵌頁面，請改到 GitHub Pages 版用外部瀏覽器測。",
+        "audio-capture":"找不到麥克風，請確認裝置有麥克風且沒被其他程式占用。",
+        "no-speech":"沒聽到聲音，靠近一點再說一次。",
+        "network":"辨識需要網路，連線似乎有問題，再試一次。",
+        "aborted":"已停止聆聽。"
+      };
+      setMicStatus(map[ev.error]||("辨識出錯（"+ev.error+"），再試一次"), ev.error!=="aborted");
+    };
+    recog.onend=function(){
+      listening=false;
+      $("micBtn").classList.remove("listening"); $("micLabel").textContent="點我說話";
+      var text=finalText.trim();
+      if(text){
+        setMicStatus("聽到了，確認一下再儲存");
+        $("textInput").value=text;
+        applyParsed(parseUtterance(text),"語音解析");
+      }else if($("micStatus").textContent.indexOf("正在聽")===0){
+        setMicStatus("沒聽清楚，再按一次說說看",true);
+      }
+    };
+    try{ recog.start(); }
+    catch(e){ setMicStatus("無法啟動辨識："+e.message,true); }
+  }
+
+  /* ---------- 初始化 ---------- */
+  var examples=["加油460","午餐120","停車50","買材料1280","咖啡85","薪水45000"];
+  var chipBox=$("exampleChips");
+  examples.forEach(function(ex){
+    var b=document.createElement("button");
+    b.type="button"; b.className="chip"; b.textContent="試："+ex;
+    b.addEventListener("click",function(){
+      $("textInput").value=ex;
+      applyParsed(parseUtterance(ex),"範例解析");
+    });
+    chipBox.appendChild(b);
+  });
+  $("micBtn").addEventListener("click",toggleMic);
+  $("parseBtn").addEventListener("click",function(){
+    var v=$("textInput").value.trim();
+    if(!v){ toast("先輸入一筆，例如加油460"); return; }
+    applyParsed(parseUtterance(v),"文字解析");
+  });
+  $("textInput").addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"){ ev.preventDefault(); $("parseBtn").click(); }
+  });
+  Array.prototype.forEach.call($("typeSeg").children,function(b){
+    b.addEventListener("click",function(){
+      form.type=b.dataset.type;
+      if(form.type==="income") form.category="收入";
+      else if(form.category==="收入") form.category="其他";
+      syncFormUI();
+    });
+  });
+  $("saveBtn").addEventListener("click",saveEntry);
+  $("clearBtn").addEventListener("click",clearForm);
+  $("exportBtn").addEventListener("click",exportExcel);
+  $("downloadBtn").addEventListener("click",downloadHtml);
+  $("monthInput").value=monthFilter;
+  $("monthInput").addEventListener("change",function(){
+    monthFilter=$("monthInput").value||null; render();
+  });
+  $("allMonthBtn").addEventListener("click",function(){
+    monthFilter=null; $("monthInput").value=""; render();
+  });
+
+  buildCatChips();
+  clearForm();
+  renderDiag();
+  render();
+})();
+</script>
+</body>
+</html>
