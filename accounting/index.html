@@ -168,7 +168,7 @@
   <header>
     <div>
       <h1>語音記帳<span class="tag">GitHub 測試版</span></h1>
-      <p class="sub">按麥克風說一筆，自動歸大項、小項自己填；帳本存在這台裝置的瀏覽器裡，可匯出 Excel。</p>
+      <p class="sub">按一次麥克風連續說多筆，自動歸大項直接加入；帳本存在這台裝置的瀏覽器裡，可匯出 Excel。</p>
     </div>
     <div class="head-btns">
       <button class="btn primary" id="exportBtn" type="button">
@@ -194,9 +194,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
         <span id="micLabel">點我說話</span>
       </button>
-      <div class="mic-status" id="micStatus">按麥克風，直接說一筆</div>
+      <div class="mic-status" id="micStatus">按一次麥克風開始連續聆聽，說完一筆停一下，再說下一筆</div>
       <div class="transcript" id="transcript"></div>
-      <div class="say">試著說 <b>加油 460</b>，會自動歸到「交通 › 加油」</div>
+      <div class="say">連續說 <b>加油 460</b> 停一下，再說 <b>午餐 120</b>，兩筆都會自動加入；按麥克風停止</div>
     </div>
     <div class="text-row">
       <input id="textInput" type="text" placeholder="也可以打字：加油460、午餐120、買材料1280" autocomplete="off">
@@ -485,7 +485,7 @@
     return { type:type, category:category, sub:sub, amount:amount, date:date, raw:text, matched:matched };
   }
 
-  function applyParsed(p, sourceLabel){
+  function applyParsed(p, sourceLabel, opts){
     if(!p) return;
     form.type = p.type; form.category = p.category; form.editingId = null;
     $("subInput").value = p.sub;
@@ -497,8 +497,10 @@
       (sourceLabel||"解析結果")+"：「"+p.raw+"」→ "+(p.type==="income"?"收入":"支出")+
       "・大項 "+p.category+"・小項 "+p.sub+(p.amount===null?"・金額沒聽到，請補上":"・NT$ "+fmt(p.amount));
     syncFormUI();
-    $("confirmCard").scrollIntoView({behavior:"smooth", block:"center"});
-    if(p.amount===null) $("amountInput").focus();
+    if(!opts || opts.scroll!==false){
+      $("confirmCard").scrollIntoView({behavior:"smooth", block:"center"});
+      if(p.amount===null) $("amountInput").focus();
+    }
   }
 
   /* ---------- 表單 ---------- */
@@ -620,7 +622,7 @@
     var wasEditing = !!form.editingId;
     persist(); clearForm(); render();
     if(!wasEditing){
-      setMicStatus("已儲存。按麥克風記下一筆");
+      setMicStatus(micState==="listening"?"已儲存，聆聽繼續中，說下一筆就好":"已儲存。按麥克風開始連續記帳");
       var micCard=$("micCard");
       if(micCard) micCard.scrollIntoView({behavior:"smooth",block:"start"});
     }
@@ -780,20 +782,20 @@
     var micLabelEl=clone.querySelector("#micLabel");
     if(micLabelEl) micLabelEl.textContent="點我說話";
     var micStatusEl=clone.querySelector("#micStatus");
-    if(micStatusEl){ micStatusEl.textContent="按麥克風，直接說一筆"; micStatusEl.classList.remove("err"); }
+    if(micStatusEl){ micStatusEl.textContent="按一次麥克風開始連續聆聽，說完一筆停一下，再說下一筆"; micStatusEl.classList.remove("err"); }
     var html="<!doctype html>\n"+clone.outerHTML;
     downloadBlob(new Blob([html],{type:"text/html;charset=utf-8"}),"index.html");
     toast("已下載乾淨的 index.html（不含帳目），覆蓋 repo 裡 accounting/index.html 即可");
   }
 
-  /* ---------- 語音辨識 ----------
-     iOS Safari 只接受「使用者點按當下同步啟動」的辨識：
-     用 setTimeout 自動重試、延遲冷卻、或先 getUserMedia 喚醒再啟動，
-     都會失去手勢授權，第二筆就啟動失敗或聾掉（重新整理後第一筆正常、
-     第二筆又壞，就是這個原因）。所以這裡：
-     1. 每次點按都新建一個辨識器、在點按事件裡同步 start()，永不重用舊的；
-     2. 永不自動重試、永不延遲啟動——失敗就請使用者再按一次，那一按就是手勢；
-     3. 每輪結束徹底釋放舊辨識器（abort＋清 handler），狀態不卡死。 */
+  /* ---------- 語音辨識：一次開啟、連續聆聽 ----------
+     iPhone Safari 上「每筆重新 start」不穩定：第一筆正常、第二筆常啟動失敗或聾掉，
+     已實測兩種重啟寫法（重用辨識器自動修復、每次點按新建）都復發。
+     所以改成單一 session 連續聆聽：使用者按一次麥克風啟動（continuous=true），
+     在同一輪裡連續說多筆，每句 final 結果直接解析加入清單，
+     第二筆、第三筆都不需要重新 start；按停止才結束。
+     若 iOS 在停頓後自行結束 session（onend），不自動重啟（非手勢啟動在 iOS 無效），
+     畫面明確顯示「聆聽已結束，按麥克風繼續」，按鈕回到可按狀態，不假裝還在聽。 */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var recog = null;
   var currentSession = null;
@@ -805,7 +807,8 @@
   }
   function setMicUI(active){
     $("micBtn").classList.toggle("listening", !!active);
-    $("micLabel").textContent = active ? "聆聽中" : "點我說話";
+    $("micLabel").textContent = active ? "按一下停止" : "點我說話";
+    $("micBtn").setAttribute("aria-label", active ? "停止語音記帳" : "開始語音記帳");
   }
   function releaseRecognizer(r){
     if(!r) return;
@@ -813,6 +816,49 @@
     r.onaudiostart=r.onspeechstart=r.onspeechend=r.onaudioend=r.onnomatch=null;
     try{ r.abort(); }catch(e){}
     if(recog===r) recog=null;
+  }
+
+  /* 一句 final 直接解析加入清單；沒聽到金額先留著，等下一句補金額 */
+  function processUtterance(raw, session){
+    var text=(raw||"").trim();
+    if(!text) return;
+    var combined=text;
+    if(session.pendingFragment){
+      var pText=parseUtterance(text);
+      if(pText.amount===null || !pText.matched){
+        /* 這句是補金額或延續上一句，併起來解析 */
+        combined=session.pendingFragment+text;
+      }
+      /* 這句本身完整（有金額也有關鍵字）就獨立成筆，上一句殘片捨棄 */
+      session.pendingFragment="";
+    }
+    var p=parseUtterance(combined);
+    if(!p) return;
+    $("textInput").value=combined;
+    if(p.amount===null){
+      session.pendingFragment=combined;
+      $("transcript").textContent="聽到："+combined;
+      setMicStatus("已聽到「"+combined+"」，還沒聽到金額，繼續說金額就好");
+      return;
+    }
+    if(p.sub==="未命名"){
+      $("transcript").textContent="聽到："+combined;
+      setMicStatus("聽到金額 NT$ "+fmt(p.amount)+"，但不知道是什麼，先放到下方確認區，聆聽繼續中",true);
+      applyParsed(p,"語音解析",{scroll:false});
+      return;
+    }
+    entries.unshift({
+      id:"e"+Date.now()+Math.floor(Math.random()*9999),
+      type:p.type, category:p.category, sub:p.sub, amount:p.amount,
+      date:p.date, note:""
+    });
+    persist(); render();
+    session.added++;
+    $("transcript").textContent="剛記下："+combined;
+    $("parsedNote").textContent="語音已直接加入："+(p.type==="income"?"收入":"支出")+
+      "・大項 "+p.category+"・小項 "+p.sub+"・NT$ "+fmt(p.amount)+"（要改到下方明細點編輯）";
+    setMicStatus("已記下 "+p.category+" › "+p.sub+" NT$ "+fmt(p.amount)+
+      "（本次第 "+session.added+" 筆）。繼續說下一筆，或按麥克風停止");
   }
 
   /* 只能由點按事件同步呼叫，不可放在 setTimeout／Promise 裡 */
@@ -824,10 +870,9 @@
     }
     /* 上一輪剛結束就立刻重啟，iOS 容易直接 aborted；請使用者再按一次（那一按是手勢） */
     if(lastEndAt && Date.now()-lastEndAt < 350){
-      setMicStatus("稍等一下，再按一次麥克風說下一筆",true);
+      setMicStatus("稍等一下，再按一次麥克風繼續",true);
       return;
     }
-    /* 保險：任何殘留的舊辨識器先徹底釋放，永不重用 */
     if(recog) releaseRecognizer(recog);
 
     var r;
@@ -837,16 +882,15 @@
       return;
     }
     recog=r;
-    var session={ finalText:"", bestText:"", ended:false, error:"",
-                  userStopped:false, started:false, finish:null };
+    var session={ ended:false, error:"", userStopped:false, started:false,
+                  added:0, nextIndex:0, pendingFragment:"", interim:"", finish:null };
     currentSession=session;
-    r.lang="zh-TW"; r.continuous=false; r.maxAlternatives=1;
+    r.lang="zh-TW"; r.continuous=true; r.maxAlternatives=1;
     r.interimResults=true;
     micState="listening"; setMicUI(true);
     setMicStatus("正在啟動麥克風…");
     $("transcript").textContent="";
 
-    var listenWatchdog=null;
     var startWatchdog=setTimeout(function(){
       if(!session.started && !session.ended){
         session.error="start-timeout";
@@ -858,54 +902,53 @@
       if(session.ended) return;
       session.ended=true;
       clearTimeout(startWatchdog);
-      if(listenWatchdog) clearTimeout(listenWatchdog);
+      /* 停止當下還沒變 final 的即時文字，試著當最後一筆處理 */
+      var leftover=session.interim.trim();
+      session.interim="";
+      if(leftover) processUtterance(leftover, session);
       releaseRecognizer(r);
       if(currentSession===session) currentSession=null;
       micState="idle"; lastEndAt=Date.now(); setMicUI(false);
-      var text=(session.finalText.trim() || session.bestText.trim()); /* 即時文字救援 */
-      if(text){
-        setMicStatus("聽到了，確認一下再儲存");
-        $("textInput").value=text;
-        applyParsed(parseUtterance(text),"語音解析");
-        return;
+      if(session.pendingFragment){
+        /* 只聽到品名沒金額：放到確認區讓使用者補，不直接入帳 */
+        applyParsed(parseUtterance(session.pendingFragment),"語音解析",{scroll:false});
+        session.pendingFragment="";
       }
-      if(session.userStopped){
-        setMicStatus("已停止。按麥克風再說一筆");
-      }else if(session.error==="not-allowed"||session.error==="service-not-allowed"||
-               session.error==="audio-capture"){
+      if(session.error==="not-allowed"||session.error==="service-not-allowed"||
+         session.error==="audio-capture"){
         /* onerror 已顯示具體原因，保留不覆蓋 */
-      }else if(session.error==="no-speech"){
-        setMicStatus("沒聽到聲音，靠近一點再按一次麥克風說",true);
-      }else if(session.error==="network"){
-        setMicStatus("辨識需要網路，連線似乎有問題，再按一次麥克風試試",true);
-      }else if(session.error){
-        setMicStatus("這一輪沒收到文字，再按一次麥克風說說看",true);
+      }else if(session.userStopped){
+        setMicStatus("已停止聆聽，本次記了 "+session.added+" 筆。按麥克風可再開始連續記帳");
+      }else if(session.started){
+        /* iOS 停頓後自行結束：明確告知，不假裝還在聽，也不自動重啟 */
+        var why=session.error==="no-speech"?"（沒聽到聲音）":
+                session.error==="network"?"（辨識網路有問題）":"";
+        setMicStatus("聆聽已結束，按麥克風繼續"+why+"。本次已記 "+session.added+" 筆",true);
       }else{
-        setMicStatus("沒聽清楚，再按一次麥克風說說看",true);
+        setMicStatus("沒能啟動聆聽，按麥克風再試一次",true);
       }
     }
     session.finish=finish;
 
     r.onstart=function(){
       session.started=true;
-      setMicStatus("正在聽…說完停一下就好，再按一次可停止");
-      listenWatchdog=setTimeout(function(){
-        if(!session.ended){
-          try{ r.stop(); }catch(e){}
-          setTimeout(finish,1200);
-        }
-      }, 15000);
+      setMicStatus("正在連續聆聽…說一筆停一下會自動加入，繼續說下一筆；按麥克風停止");
     };
     r.onresult=function(ev){
-      /* 每次從全部結果重組，避免 iOS 重複送出造成文字疊加 */
-      var finalText="", interim="";
-      for(var i=0;i<ev.results.length;i++){
-        if(ev.results[i].isFinal) finalText+=ev.results[i][0].transcript;
-        else interim+=ev.results[i][0].transcript;
+      /* 只處理還沒處理過的結果，避免 iOS 重送同一句造成重複入帳 */
+      var interimParts=[];
+      for(var i=session.nextIndex;i<ev.results.length;i++){
+        if(ev.results[i].isFinal){
+          session.nextIndex=i+1;
+          processUtterance(ev.results[i][0].transcript, session);
+        }else{
+          interimParts.push(ev.results[i][0].transcript);
+        }
       }
-      session.finalText=finalText;
-      session.bestText=finalText+interim;
-      $("transcript").textContent="聽到："+session.bestText;
+      session.interim=interimParts.join("");
+      if(session.interim){
+        $("transcript").textContent="聽到："+session.interim;
+      }
     };
     r.onerror=function(ev){
       session.error=ev.error||"unknown";
@@ -915,7 +958,7 @@
         "audio-capture":"找不到麥克風，請確認裝置有麥克風且沒被其他程式占用。"
       };
       if(map[session.error]) setMicStatus(map[session.error],true);
-      /* iOS 出錯後有時不觸發 onend，逾時強制收尾並釋放，避免狀態卡死；
+      /* iOS 出錯後有時不觸發 onend，逾時強制收尾，避免狀態卡死；
          收尾後不自動重啟，等使用者再按一次（手勢啟動才有效） */
       setTimeout(finish,800);
     };
@@ -936,11 +979,11 @@
       if(recog){ try{ recog.stop(); }catch(e){} }
       if(currentSession && currentSession.finish){
         var s=currentSession;
-        /* onend 沒來就強制收尾（即時文字仍可用），狀態不會卡在 stopping */
+        /* onend 沒來就強制收尾，狀態不會卡在 stopping */
         setTimeout(function(){ s.finish(); },1200);
       }else{
         micState="idle"; setMicUI(false);
-        setMicStatus("已停止。按麥克風再說一筆");
+        setMicStatus("已停止聆聽。按麥克風可再開始連續記帳");
       }
       return;
     }
@@ -948,7 +991,6 @@
   }
   document.addEventListener("visibilitychange",function(){
     if(document.hidden && micState==="listening"){
-      if(currentSession) currentSession.userStopped=true;
       if(currentSession && currentSession.finish) currentSession.finish();
       else{ micState="idle"; setMicUI(false); }
     }
