@@ -891,24 +891,44 @@
     else if(anaTab==="budget"){
       var budgets=loadBudgets();
       var aggE=catAgg(list,"expense");
-      var cats=categoriesFor("expense").slice();
-      aggE.forEach(function(g){ if(cats.indexOf(g.cat)===-1) cats.push(g.cat); });
       var spent={}; aggE.forEach(function(g){ spent[g.cat]=g.total; });
-      var rowsB=cats.map(function(c){
-        var b=budgets[c]||0,sp=spent[c]||0;
-        var pct=b>0?Math.min(sp/b*100,100):0,over=b>0&&sp>b;
+      var setCats=Object.keys(budgets).filter(function(c){return budgets[c]>0;});
+      var rowsB=setCats.map(function(c){
+        var b=budgets[c],sp=spent[c]||0;
+        var pct=Math.min(sp/b*100,100),over=sp>b;
         return '<div class="budget-row"><div><b>'+escapeHtml(c)+'</b> <span style="color:var(--muted);font-size:12.5px">已花 $'+fmt(sp)+
-          (b>0?(' / 預算 $'+fmt(b)+(over?'，超支 $'+fmt(sp-b):'，剩 $'+fmt(b-sp))):'')+'</span>'+
-          (b>0?'<div class="budget-bar"><i class="'+(over?"over":"")+'" style="width:'+pct+'%"></i></div>':'')+
-          '</div><input type="number" inputmode="decimal" min="0" placeholder="月預算" value="'+(b||"")+'" data-budget="'+escapeHtml(c)+'"></div>';
+          ' / 預算 $'+fmt(b)+(over?'，超支 $'+fmt(sp-b):'，剩 $'+fmt(b-sp))+'</span>'+
+          '<div class="budget-bar"><i class="'+(over?"over":"")+'" style="width:'+pct+'%"></i></div></div>'+
+          '<div style="display:flex;gap:6px"><input type="number" inputmode="decimal" min="0" value="'+b+'" data-budget="'+escapeHtml(c)+'" aria-label="'+escapeHtml(c)+'預算">'+
+          '<button class="btn" type="button" data-delbudget="'+escapeHtml(c)+'">刪除</button></div></div>';
       }).join("");
-      body.innerHTML=head+'<p class="hint" style="margin:8px 0">幫每個大項設每月預算，照目前選的帳期算已花多少；留空就是不設。</p>'+rowsB;
+      var avail=categoriesFor("expense").filter(function(c){return setCats.indexOf(c)===-1;});
+      var addHtml='<div class="add-cat-panel" style="margin-top:12px"><div class="panel-title">新增預算</div>'+
+        '<div class="add-cat-grid"><select id="budgetCat" aria-label="選大項" style="background:#0d1026;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px">'+
+        avail.map(function(c){return '<option value="'+escapeHtml(c)+'">'+escapeHtml(c)+'</option>';}).join("")+'</select>'+
+        '<input id="budgetAmt" type="number" inputmode="decimal" min="0" placeholder="每月預算金額"></div>'+
+        '<div class="add-cat-actions"><button class="save-btn" id="addBudgetBtn" type="button">新增</button></div></div>';
+      body.innerHTML=head+'<p class="hint" style="margin:8px 0">只顯示你自己新增的預算，照目前選的帳期算已花多少。</p>'+
+        (rowsB||'<div class="empty">還沒有預算，從下面新增第一個。</div>')+(avail.length?addHtml:"");
       Array.prototype.forEach.call(body.querySelectorAll("[data-budget]"),function(inp){
         inp.addEventListener("change",function(){
           var bb=loadBudgets(); var v=parseFloat(inp.value);
           if(v>0) bb[inp.dataset.budget]=v; else delete bb[inp.dataset.budget];
           saveBudgets(bb); renderAnalysis(); toast("預算已儲存");
         });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll("[data-delbudget]"),function(btn){
+        btn.addEventListener("click",function(){
+          var bb=loadBudgets(); delete bb[btn.dataset.delbudget];
+          saveBudgets(bb); renderAnalysis(); toast("已刪除預算");
+        });
+      });
+      var addBtn=$("addBudgetBtn");
+      if(addBtn) addBtn.addEventListener("click",function(){
+        var c=$("budgetCat").value, v=parseFloat($("budgetAmt").value);
+        if(!(v>0)){ toast("預算金額要大於 0"); $("budgetAmt").focus(); return; }
+        var bb=loadBudgets(); bb[c]=v; saveBudgets(bb);
+        renderAnalysis(); toast("已新增預算："+c+" $"+fmt(v));
       });
     }
     else{
