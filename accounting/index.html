@@ -241,10 +241,7 @@
     <div class="form-grid" style="margin-top:14px">
       <div class="field full">
         <label>付款方式（語音／打字用這個）</label>
-        <div class="seg" id="quickPaySeg">
-          <button type="button" data-pay="現金">現金</button>
-          <button type="button" data-pay="信用卡">信用卡</button>
-        </div>
+        <div class="cat-chips" id="quickPayChips"></div>
       </div>
     </div>
     <div class="text-row">
@@ -298,9 +295,17 @@
       </div>
       <div class="field">
         <label>付款方式</label>
-        <div class="seg" id="paySeg">
-          <button type="button" data-pay="現金">現金</button>
-          <button type="button" data-pay="信用卡">信用卡</button>
+        <div class="cat-chips" id="payChips"></div>
+        <div class="add-cat-panel" id="addCardPanel" hidden>
+          <div class="panel-title">新增卡片／付款方式</div>
+          <div class="add-cat-grid">
+            <input id="newCardInput" type="text" placeholder="例如：富邦卡、蝦皮卡、悠遊卡" maxlength="12" autocomplete="off" aria-label="卡片名稱">
+          </div>
+          <div class="add-cat-actions">
+            <button class="save-btn" id="confirmAddCardBtn" type="button">確認新增</button>
+            <button class="ghost-btn" id="cancelAddCardBtn" type="button">取消</button>
+          </div>
+          <div class="custom-list" id="cardList"></div>
         </div>
       </div>
       <div class="field full">
@@ -438,6 +443,51 @@
   migrateLegacyCategories();
   var form = { type:"expense", category:"其他", editingId:null, pay:"現金" };
   var quickPay = "現金";
+  var CARDS_KEY = STORE_KEY + "-cards-v1";
+  var payMethods = (function(){
+    var def=["現金","悠遊卡","富邦卡"];
+    try{ var o=JSON.parse(localStorage.getItem(CARDS_KEY)||"null");
+      if(Array.isArray(o)&&o.length) return o.filter(function(c){return typeof c==="string"&&c.trim();});
+    }catch(e){}
+    return def;
+  })();
+  function persistCards(){ try{ localStorage.setItem(CARDS_KEY,JSON.stringify(payMethods)); }catch(e){} }
+  function buildPayChips(boxId,current,onPick,showAdd){
+    var box=$(boxId); if(!box) return; box.innerHTML="";
+    payMethods.forEach(function(c){
+      var b=document.createElement("button");
+      b.type="button"; b.className="cat-chip"+(c===current?" on":""); b.textContent=c;
+      b.addEventListener("click",function(){ onPick(c); });
+      box.appendChild(b);
+    });
+    if(showAdd){
+      var add=document.createElement("button");
+      add.type="button"; add.className="cat-chip add-cat"; add.textContent="＋ 新增卡片";
+      add.addEventListener("click",function(){
+        renderCardList(); $("addCardPanel").hidden=false; $("newCardInput").focus();
+      });
+      box.appendChild(add);
+    }
+  }
+  function renderCardList(){
+    var box=$("cardList");
+    box.innerHTML='<div class="custom-group"><b>付款方式（按 × 刪除）：</b>'+payMethods.map(function(c){
+      return '<span class="custom-tag">'+escapeHtml(c)+
+        '<button type="button" data-delcard="'+escapeHtml(c)+'" aria-label="刪除 '+escapeHtml(c)+'">×</button></span>';
+    }).join("")+'</div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-delcard]"),function(b){
+      b.addEventListener("click",function(){
+        var name=b.dataset.delcard;
+        if(payMethods.length<=1){ toast("至少要留一個付款方式"); return; }
+        payMethods=payMethods.filter(function(c){return c!==name;});
+        persistCards();
+        if(quickPay===name) quickPay=payMethods[0];
+        if(form.pay===name) form.pay=payMethods[0];
+        renderCardList(); syncQuickPay(); syncFormUI();
+        toast("已刪除付款方式："+name+"（舊帳目不受影響）");
+      });
+    });
+  }
   var newCatType = "expense";
   var CYCLE_KEY="voice-accounting-cycle-day-v1";
   var cycleDay = Math.min(28, Math.max(1, parseInt(localStorage.getItem(CYCLE_KEY)||"1",10)||1));
@@ -645,8 +695,7 @@
       var on = seg[j].dataset.type===form.type;
       seg[j].className = on ? (form.type==="income"?"on-inc":"on-exp") : "";
     }
-    var pseg=$("paySeg").children;
-    for(var k=0;k<pseg.length;k++){ pseg[k].className = pseg[k].dataset.pay===form.pay ? "on-exp" : ""; }
+    buildPayChips("payChips",form.pay,function(c){ form.pay=c; syncFormUI(); },true);
     $("saveBtn").textContent = form.editingId ? "更新這一筆" : "儲存這一筆";
   }
   /* ---------- 自訂大項 ---------- */
@@ -970,7 +1019,7 @@
     else{
       var exps=list.filter(function(e){return e.type!=="income";}).sort(function(a,b){return b.amount-a.amount;});
       var cash=0,card=0;
-      exps.forEach(function(e){ if(e.pay==="信用卡") card+=e.amount; else cash+=e.amount; });
+      exps.forEach(function(e){ if(e.pay && e.pay!=="現金") card+=e.amount; else cash+=e.amount; });
       var days=1, now=new Date();
       if(monthFilter){ var y=+monthFilter.slice(0,4),mo=+monthFilter.slice(5,7);
         var cycStart=new Date(y,mo-1,cycleDay), cycEnd=new Date(y,mo,cycleDay-1);
@@ -983,7 +1032,7 @@
       }).join("");
       body.innerHTML=head+
         '<div style="margin:10px 0;color:var(--muted);line-height:1.9">總支出 <b style="color:var(--text)">$'+fmt(exp)+'</b>，共 '+exps.length+' 筆'+
-        (monthFilter?('，平均每天 $'+fmt(Math.round(exp/days))):'')+'<br>現金 $'+fmt(cash)+'（'+(exp?Math.round(cash/exp*100):0)+'%）・信用卡 $'+fmt(card)+'（'+(exp?Math.round(card/exp*100):0)+'%）</div>'+
+        (monthFilter?('，平均每天 $'+fmt(Math.round(exp/days))):'')+'<br>現金 $'+fmt(cash)+'（'+(exp?Math.round(cash/exp*100):0)+'%）・刷卡 $'+fmt(card)+'（'+(exp?Math.round(card/exp*100):0)+'%）</div>'+
         '<div style="color:var(--muted);font-weight:800;margin:6px 0 2px">最大五筆支出</div>'+
         (top||'<div class="empty">這個期間還沒有支出。</div>');
     }
@@ -1319,29 +1368,24 @@
   $("newCatInput").addEventListener("keydown",function(ev){
     if(ev.key==="Enter"){ ev.preventDefault(); confirmAddCat(); }
   });
-  function syncQuickPay(){
-      var q=$("quickPaySeg").children;
-      for(var i=0;i<q.length;i++){ q[i].className=q[i].dataset.pay===quickPay?"on-exp":""; }
+    function syncQuickPay(){
+      buildPayChips("quickPayChips",quickPay,function(c){
+        quickPay=c; form.pay=c; syncQuickPay(); syncFormUI();
+      },false);
     }
-    Array.prototype.forEach.call($("quickPaySeg").children,function(b){
-      b.addEventListener("click",function(){ quickPay=b.dataset.pay; form.pay=quickPay; syncQuickPay(); syncFormUI(); });
+    $("confirmAddCardBtn").addEventListener("click",function(){
+      var name=$("newCardInput").value.trim();
+      if(!name){ toast("先填卡片名稱"); $("newCardInput").focus(); return; }
+      if(payMethods.indexOf(name)===-1){ payMethods.push(name); persistCards(); }
+      quickPay=name; form.pay=name;
+      $("newCardInput").value=""; $("addCardPanel").hidden=true;
+      syncQuickPay(); syncFormUI();
+      toast("已新增付款方式："+name);
     });
-    Array.prototype.forEach.call($("paySeg").children,function(b){
-      b.addEventListener("click",function(){ form.pay=b.dataset.pay; syncFormUI(); });
+    $("cancelAddCardBtn").addEventListener("click",function(){
+      $("addCardPanel").hidden=true; $("newCardInput").value="";
     });
-
-  function showPage(name){
-    Array.prototype.forEach.call(document.querySelectorAll(".page"),function(pg){
-      pg.classList.toggle("on", pg.dataset.page===name);
-    });
-    Array.prototype.forEach.call($("bottomNav").children,function(b){
-      b.classList.toggle("on", b.dataset.nav===name);
-    });
-    window.scrollTo({top:0,behavior:"smooth"});
-  }
-  Array.prototype.forEach.call($("bottomNav").children,function(b){
-    b.addEventListener("click",function(){ showPage(b.dataset.nav); });
-  });
+    syncQuickPay();
     Array.prototype.forEach.call($("anaTabs").children,function(b){
       b.addEventListener("click",function(){
         anaTab=b.dataset.tab;
