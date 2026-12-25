@@ -1409,6 +1409,19 @@
       $("addCardPanel").hidden=true; $("newCardInput").value="";
     });
     syncQuickPay();
+
+  function showPage(name){
+    Array.prototype.forEach.call(document.querySelectorAll(".page"),function(pg){
+      pg.classList.toggle("on", pg.dataset.page===name);
+    });
+    Array.prototype.forEach.call($("bottomNav").children,function(b){
+      b.classList.toggle("on", b.dataset.nav===name);
+    });
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  Array.prototype.forEach.call($("bottomNav").children,function(b){
+    b.addEventListener("click",function(){ showPage(b.dataset.nav); });
+  });
     Array.prototype.forEach.call($("anaTabs").children,function(b){
       b.addEventListener("click",function(){
         anaTab=b.dataset.tab;
