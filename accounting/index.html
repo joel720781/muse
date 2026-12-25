@@ -190,6 +190,16 @@
   .budget-bar{height:8px;background:#11142f;border-radius:99px;overflow:hidden;margin-top:5px}
   .budget-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--blue))}
   .budget-bar i.over{background:var(--red)}
+
+  .page{display:none} .page.on{display:block}
+  .bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:max(env(safe-area-inset-bottom,0px),12px);
+    width:min(560px,calc(100% - 24px));display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+    background:rgba(21,25,54,.94);border:1px solid var(--line);border-radius:20px;padding:6px;z-index:50;
+    box-shadow:0 12px 32px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+  .bottom-nav button{border:none;background:transparent;color:var(--muted);font-weight:900;font-size:15px;
+    padding:12px 4px;border-radius:14px}
+  .bottom-nav button.on{background:linear-gradient(135deg,var(--violet),var(--blue));color:#fff}
+  body{padding-bottom:110px}
 </style>
 </head>
 <body>
@@ -217,6 +227,7 @@
     <div class="sum"><div class="k">結餘</div><div class="v bal"><small>NT$</small><span id="sumBal">0</span></div></div>
   </section>
 
+  <div class="page on" data-page="record">
   <section class="card" id="micCard">
     <div class="mic-zone">
       <button class="mic-btn" id="micBtn" type="button" aria-label="開始語音記帳">
@@ -305,6 +316,8 @@
   </section>
 
 
+  </div>
+  <div class="page" data-page="analysis">
   <section class="card" id="analysisCard">
     <h2>財務分析</h2>
     <div class="ana-tabs" id="anaTabs">
@@ -316,7 +329,7 @@
     <div id="anaBody"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="statsCard">
     <div class="toolbar">
       <h2>分類統計</h2>
       <div class="month-row">
@@ -331,13 +344,21 @@
     <div id="stats"></div>
   </section>
 
-  <section class="card">
+  </div>
+  <div class="page" data-page="detail">
+  <section class="card" id="detailCard">
     <div class="toolbar"><h2>帳目明細</h2><span class="hint" id="countHint"></span></div>
     <div id="list"></div>
   </section>
+  </div>
 
   <footer>匯出的是真正的 .xlsx（帳目明細＋分類統計兩個工作表），Excel 直接開。<br>「下載 HTML」會存下乾淨的單檔（不含你的帳目），覆蓋 GitHub repo 裡 accounting/index.html 就能更新。</footer>
 </div>
+<nav class="bottom-nav" id="bottomNav" aria-label="分頁">
+  <button type="button" data-nav="record" class="on">記帳</button>
+  <button type="button" data-nav="analysis">財務分析</button>
+  <button type="button" data-nav="detail">明細</button>
+</nav>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -575,6 +596,7 @@
       "・大項 "+p.category+"・小項 "+p.sub+(p.amount===null?"・金額沒聽到，請補上":"・NT$ "+fmt(p.amount));
     syncFormUI();
     if(!opts || opts.scroll!==false){
+      showPage("record");
       $("confirmCard").scrollIntoView({behavior:"smooth", block:"center"});
       if(p.amount===null) $("amountInput").focus();
     }
@@ -783,7 +805,7 @@
         $("subInput").value=e.sub; $("amountInput").value=e.amount;
         $("dateInput").value=e.date; $("noteInput").value=e.note||"";
         $("formTitle").textContent="編輯這一筆"; $("parsedNote").textContent="";
-        syncFormUI();
+        syncFormUI(); showPage("record");
         $("confirmCard").scrollIntoView({behavior:"smooth",block:"center"});
       });
     });
@@ -1251,6 +1273,19 @@
     Array.prototype.forEach.call($("paySeg").children,function(b){
       b.addEventListener("click",function(){ form.pay=b.dataset.pay; syncFormUI(); });
     });
+
+  function showPage(name){
+    Array.prototype.forEach.call(document.querySelectorAll(".page"),function(pg){
+      pg.classList.toggle("on", pg.dataset.page===name);
+    });
+    Array.prototype.forEach.call($("bottomNav").children,function(b){
+      b.classList.toggle("on", b.dataset.nav===name);
+    });
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+  Array.prototype.forEach.call($("bottomNav").children,function(b){
+    b.addEventListener("click",function(){ showPage(b.dataset.nav); });
+  });
     Array.prototype.forEach.call($("anaTabs").children,function(b){
       b.addEventListener("click",function(){
         anaTab=b.dataset.tab;
