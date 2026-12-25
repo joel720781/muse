@@ -484,8 +484,20 @@
     try{ localStorage.setItem(CUSTOM_CAT_KEY, JSON.stringify(customCats)); }
     catch(e){ toast("瀏覽器擋住本機儲存，自訂大項只留在目前頁面"); }
   }
+  var HIDDEN_CAT_KEY = STORE_KEY + "-hidden-categories-v1";
+  var hiddenCats = (function(){
+    var empty={expense:[],income:[]};
+    try{ var o=JSON.parse(localStorage.getItem(HIDDEN_CAT_KEY)||"null");
+      if(o) ["expense","income"].forEach(function(t){ if(Array.isArray(o[t])) empty[t]=o[t]; });
+    }catch(e){}
+    return empty;
+  })();
+  function persistHiddenCats(){
+    try{ localStorage.setItem(HIDDEN_CAT_KEY, JSON.stringify(hiddenCats)); }catch(e){}
+  }
   function categoriesFor(type){
-    return DEFAULT_CATEGORIES[type].concat(customCats[type]);
+    return DEFAULT_CATEGORIES[type].concat(customCats[type])
+      .filter(function(c){ return hiddenCats[type].indexOf(c)===-1; });
   }
   function defaultCategoryFor(type){ return type==="income" ? "收入" : "其他"; }
   /* 舊版大項對照到新大項，金額／小項／日期不動 */
@@ -659,22 +671,41 @@
   function renderCustomCatList(){
     var box=$("customCatList");
     var groups=[["expense","支出"],["income","收入"]].map(function(g){
-      var items=customCats[g[0]];
-      var inner=items.length?items.map(function(c){
+      var type=g[0];
+      var items=categoriesFor(type).map(function(c){
         return '<span class="custom-tag">'+escapeHtml(c)+
-          '<button type="button" data-delcat="'+escapeHtml(c)+'" data-deltype="'+g[0]+'" aria-label="刪除自訂大項 '+escapeHtml(c)+'">×</button></span>';
-      }).join(""):'<span>還沒有</span>';
-      return '<div class="custom-group"><b>自訂'+g[1]+'大項：</b>'+inner+'</div>';
+          '<button type="button" data-delcat="'+escapeHtml(c)+'" data-deltype="'+type+'" aria-label="刪除'+g[1]+'大項 '+escapeHtml(c)+'">×</button></span>';
+      }).join("");
+      var hidden=hiddenCats[type].map(function(c){
+        return '<span class="custom-tag" style="opacity:.55">'+escapeHtml(c)+
+          '<button type="button" data-restorecat="'+escapeHtml(c)+'" data-deltype="'+type+'" aria-label="還原'+g[1]+'大項 '+escapeHtml(c)+'">↩</button></span>';
+      }).join("");
+      return '<div class="custom-group"><b>'+g[1]+'大項（按 × 刪除）：</b>'+(items||'<span>還沒有</span>')+
+        (hidden?'<div style="margin-top:6px"><b>已刪除（按 ↩ 還原）：</b>'+hidden+'</div>':'')+'</div>';
     }).join("");
     box.innerHTML=groups;
     Array.prototype.forEach.call(box.querySelectorAll("[data-delcat]"),function(b){
       b.addEventListener("click",function(){
         var name=b.dataset.delcat, type=b.dataset.deltype;
-        customCats[type]=customCats[type].filter(function(c){return c!==name;});
-        persistCustomCats();
-        if(form.type===type && form.category===name) form.category=defaultCategoryFor(type);
-        syncFormUI(); renderCustomCatList();
-        toast("已刪除自訂大項："+name+"（"+(type==="income"?"收入":"支出")+"）");
+        if(categoriesFor(type).length<=1){ toast("至少要留一個大項"); return; }
+        if(customCats[type].indexOf(name)!==-1){
+          customCats[type]=customCats[type].filter(function(c){return c!==name;});
+          persistCustomCats();
+        }else{
+          hiddenCats[type].push(name); persistHiddenCats();
+        }
+        if(form.type===type && form.category===name) form.category=categoriesFor(type)[0];
+        syncFormUI(); renderCustomCatList(); render();
+        toast("已刪除大項："+name+"（"+(type==="income"?"收入":"支出")+"，舊帳目不受影響）");
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("[data-restorecat]"),function(b){
+      b.addEventListener("click",function(){
+        var name=b.dataset.restorecat, type=b.dataset.deltype;
+        hiddenCats[type]=hiddenCats[type].filter(function(c){return c!==name;});
+        persistHiddenCats();
+        syncFormUI(); renderCustomCatList(); render();
+        toast("已還原大項："+name);
       });
     });
   }
@@ -690,7 +721,12 @@
       return;
     }
     var otherSide=categoriesFor(type==="income"?"expense":"income").indexOf(name)!==-1;
-    customCats[type].push(name);
+    if(hiddenCats[type].indexOf(name)!==-1){
+      hiddenCats[type]=hiddenCats[type].filter(function(c){return c!==name;});
+      persistHiddenCats();
+    }else{
+      customCats[type].push(name);
+    }
     persistCustomCats();
     form.type=type; form.category=name;
     closeAddCatPanel(); syncFormUI();
