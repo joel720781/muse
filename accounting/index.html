@@ -227,6 +227,13 @@
     <div class="sum"><div class="k">結餘</div><div class="v bal"><small>NT$</small><span id="sumBal">0</span></div></div>
   </section>
 
+  <section class="card" style="padding:14px 18px">
+    <div class="field full">
+      <label>查看帳戶（明細／統計／財務分析／匯出都照這個篩選）</label>
+      <div class="cat-chips" id="accountFilterChips"></div>
+    </div>
+  </section>
+
   <div class="page on" data-page="record">
   <section class="card" id="micCard">
     <div class="mic-zone">
@@ -239,6 +246,21 @@
       <div class="say">連續說 <b>加油 460</b> 停一下，再說 <b>午餐 120</b>，兩筆都會自動加入；按麥克風停止</div>
     </div>
     <div class="form-grid" style="margin-top:14px">
+      <div class="field full">
+        <label>帳戶（語音／打字記到這個帳戶）</label>
+        <div class="cat-chips" id="quickAccountChips"></div>
+        <div class="add-cat-panel" id="addAccountPanel" hidden>
+          <div class="panel-title">新增帳戶</div>
+          <div class="add-cat-grid">
+            <input id="newAccountInput" type="text" placeholder="例如：日常帳戶、甜點帳戶、旅遊帳戶" maxlength="12" autocomplete="off" aria-label="帳戶名稱">
+          </div>
+          <div class="add-cat-actions">
+            <button class="save-btn" id="confirmAddAccountBtn" type="button">確認新增</button>
+            <button class="ghost-btn" id="cancelAddAccountBtn" type="button">取消</button>
+          </div>
+          <div class="custom-list" id="accountList"></div>
+        </div>
+      </div>
       <div class="field full">
         <label>付款方式（語音／打字用這個）</label>
         <div class="cat-chips" id="quickPayChips"></div>
@@ -292,6 +314,10 @@
       <div class="field">
         <label for="dateInput">日期</label>
         <input id="dateInput" type="date">
+      </div>
+      <div class="field">
+        <label>帳戶</label>
+        <div class="cat-chips" id="accountChips"></div>
       </div>
       <div class="field">
         <label>付款方式</label>
@@ -441,7 +467,36 @@
   var customCats = loadCustomCats();
   var entries = load();
   migrateLegacyCategories();
-  var form = { type:"expense", category:"其他", editingId:null, pay:"現金" };
+  var DEFAULT_ACCOUNT = "日常帳戶";
+  var ACCOUNTS_KEY = STORE_KEY + "-accounts-v1";
+  var CURRENT_ACCOUNT_KEY = STORE_KEY + "-current-account-v1";
+  var accounts = (function(){
+    try{ var o=JSON.parse(localStorage.getItem(ACCOUNTS_KEY)||"null");
+      if(Array.isArray(o)&&o.length){
+        var arr=o.filter(function(c){return typeof c==="string"&&c.trim();});
+        if(arr.length) return arr;
+      }
+    }catch(e){}
+    return [DEFAULT_ACCOUNT];
+  })();
+  var currentAccount = (function(){
+    try{ var v=localStorage.getItem(CURRENT_ACCOUNT_KEY);
+      if(v && accounts.indexOf(v)!==-1) return v;
+    }catch(e){}
+    return accounts[0];
+  })();
+  var accountFilter = "全部帳戶";
+  function acctOf(e){ return (e && e.account) ? e.account : DEFAULT_ACCOUNT; }
+  function allAccountNames(){
+    var names=accounts.slice();
+    entries.forEach(function(e){ var a=acctOf(e); if(names.indexOf(a)===-1) names.push(a); });
+    return names;
+  }
+  function persistAccounts(){
+    try{ localStorage.setItem(ACCOUNTS_KEY,JSON.stringify(accounts));
+         localStorage.setItem(CURRENT_ACCOUNT_KEY,currentAccount); }catch(e){}
+  }
+  var form = { type:"expense", category:"其他", editingId:null, pay:"現金", account:currentAccount };
   var quickPay = "現金";
   var CARDS_KEY = STORE_KEY + "-cards-v1";
   var payMethods = (function(){
@@ -509,6 +564,73 @@
         renderCardList(); syncQuickPay(); syncFormUI();
         toast("已刪除付款方式："+name+"（舊帳目不受影響）");
       });
+    });
+  }
+
+  function deleteAccount(name){
+    if(accounts.length<=1){ toast("至少要留一個帳戶"); return; }
+    accounts=accounts.filter(function(x){return x!==name;});
+    if(currentAccount===name) currentAccount=accounts[0];
+    if(form.account===name) form.account=accounts[0];
+    if(accountFilter===name) accountFilter="全部帳戶";
+    persistAccounts();
+    renderAccountList(); syncQuickAccount(); syncAccountFilter(); syncFormUI(); render();
+    toast("已刪除帳戶："+name+"（舊帳目不受影響，仍可在全部帳戶看到）");
+  }
+  function buildAccountChips(boxId,current,onPick,showManage){
+    var box=$(boxId); if(!box) return; box.innerHTML="";
+    accounts.forEach(function(c){
+      var wrap=document.createElement("span");
+      wrap.style.cssText="display:inline-flex;align-items:center;gap:2px";
+      var b=document.createElement("button");
+      b.type="button"; b.className="cat-chip"+(c===current?" on":""); b.textContent=c;
+      b.addEventListener("click",function(){ onPick(c); });
+      wrap.appendChild(b);
+      if(showManage){
+        var del=document.createElement("button");
+        del.type="button"; del.textContent="×"; del.title="刪除帳戶："+c;
+        del.setAttribute("aria-label","刪除帳戶 "+c);
+        del.style.cssText="border:1px solid var(--line);background:#141838;color:var(--muted);border-radius:999px;width:26px;height:26px;font-weight:900;line-height:1";
+        del.addEventListener("click",function(){ deleteAccount(c); });
+        wrap.appendChild(del);
+      }
+      box.appendChild(wrap);
+    });
+    if(showManage){
+      var add=document.createElement("button");
+      add.type="button"; add.className="cat-chip add-cat"; add.textContent="＋ 新增帳戶";
+      add.addEventListener("click",function(){
+        renderAccountList(); $("addAccountPanel").hidden=false;
+        $("addAccountPanel").scrollIntoView({behavior:"smooth",block:"center"});
+        $("newAccountInput").focus();
+      });
+      box.appendChild(add);
+    }
+  }
+  function renderAccountList(){
+    var box=$("accountList"); if(!box) return;
+    box.innerHTML='<div class="custom-group"><b>帳戶（按 × 刪除）：</b>'+accounts.map(function(c){
+      return '<span class="custom-tag">'+escapeHtml(c)+
+        '<button type="button" data-delaccount="'+escapeHtml(c)+'" aria-label="刪除 '+escapeHtml(c)+'">×</button></span>';
+    }).join("")+'</div>';
+    Array.prototype.forEach.call(box.querySelectorAll("[data-delaccount]"),function(b){
+      b.addEventListener("click",function(){ deleteAccount(b.dataset.delaccount); });
+    });
+  }
+  function syncQuickAccount(){
+    buildAccountChips("quickAccountChips",currentAccount,function(c){
+      currentAccount=c; form.account=c; persistAccounts();
+      syncQuickAccount(); syncFormUI();
+      toast("目前帳戶："+c+"，語音／打字會記到這個帳戶");
+    },true);
+  }
+  function syncAccountFilter(){
+    var box=$("accountFilterChips"); if(!box) return; box.innerHTML="";
+    ["全部帳戶"].concat(allAccountNames()).forEach(function(c){
+      var b=document.createElement("button");
+      b.type="button"; b.className="cat-chip"+(c===accountFilter?" on":""); b.textContent=c;
+      b.addEventListener("click",function(){ accountFilter=c; syncAccountFilter(); render(); });
+      box.appendChild(b);
     });
   }
   var newCatType = "expense";
@@ -669,7 +791,7 @@
 
   function applyParsed(p, sourceLabel, opts){
     if(!p) return;
-    form.type = p.type; form.category = p.category; form.editingId = null; form.pay = quickPay;
+    form.type = p.type; form.category = p.category; form.editingId = null; form.pay = quickPay; form.account = currentAccount;
     $("subInput").value = p.sub;
     $("amountInput").value = (p.amount===null ? "" : p.amount);
     $("dateInput").value = p.date;
@@ -718,6 +840,7 @@
       var on = seg[j].dataset.type===form.type;
       seg[j].className = on ? (form.type==="income"?"on-inc":"on-exp") : "";
     }
+    buildAccountChips("accountChips",form.account,function(c){ form.account=c; syncFormUI(); },true);
     buildPayChips("payChips",form.pay,function(c){ form.pay=c; syncFormUI(); },true);
     $("saveBtn").textContent = form.editingId ? "更新這一筆" : "儲存這一筆";
   }
@@ -805,7 +928,7 @@
     toast("已新增"+typeLabel+"大項："+name+(otherSide?"（另一邊也有同名大項，兩邊分開算）":""));
   }
   function clearForm(){
-    form={type:"expense",category:"其他",editingId:null,pay:quickPay};
+    form={type:"expense",category:"其他",editingId:null,pay:quickPay,account:currentAccount};
     $("subInput").value=""; $("amountInput").value=""; $("noteInput").value="";
     $("textInput").value=""; $("transcript").textContent="";
     $("dateInput").value=todayStr(); $("parsedNote").textContent="";
@@ -819,7 +942,7 @@
     var data={
       id: form.editingId || ("e"+Date.now()+Math.floor(Math.random()*9999)),
       type:form.type, category:form.category, sub:sub, amount:amount,
-      date:$("dateInput").value||todayStr(), pay:form.pay||"現金", note:$("noteInput").value.trim()
+      date:$("dateInput").value||todayStr(), pay:form.pay||"現金", account:form.account||currentAccount, note:$("noteInput").value.trim()
     };
     if(form.editingId){
       entries=entries.map(function(e){ return e.id===form.editingId?data:e; });
@@ -841,15 +964,19 @@
   function visibleEntries(){
     var list=entries.slice().sort(function(a,b){ return a.date<b.date?1:(a.date>b.date?-1:0); });
     if(monthFilter) list=list.filter(function(e){ return cycleStartOf(e.date)===monthFilter; });
+    if(accountFilter && accountFilter!=="全部帳戶")
+      list=list.filter(function(e){ return acctOf(e)===accountFilter; });
     return list;
   }
   function render(){
+    syncAccountFilter();
     var list=visibleEntries();
     var exp=0, inc=0;
     list.forEach(function(e){ if(e.type==="income") inc+=e.amount; else exp+=e.amount; });
     $("sumExp").textContent=fmt(exp); $("sumInc").textContent=fmt(inc);
     $("sumBal").textContent=fmt(inc-exp);
-    var label = monthFilter ? (monthFilter.slice(0,4)+" 年 "+parseInt(monthFilter.slice(5),10)+" 月帳期") : "全部";
+    var label = (monthFilter ? (monthFilter.slice(0,4)+" 年 "+parseInt(monthFilter.slice(5),10)+" 月帳期") : "全部") +
+      (accountFilter && accountFilter!=="全部帳戶" ? "・"+accountFilter : "");
     var ch=$("cycleHint");
     if(ch) ch.textContent = monthFilter ? ("帳期 "+cycleRange(monthFilter)+"（每月 "+cycleDay+" 號開始算一個月）") : "全部帳目（不分帳期）";
     $("sumExpK").textContent=label+"支出"; $("sumIncK").textContent=label+"收入";
@@ -890,8 +1017,8 @@
       var isInc=e.type==="income";
       return '<div class="entry'+(isInc?" inc":"")+'">'+
         '<div class="dot">'+escapeHtml(e.category.slice(0,2))+'</div>'+
-        '<div class="main"><div class="t">'+escapeHtml(e.sub)+' <span class="major">'+escapeHtml(e.category)+'・'+(isInc?"收入":"支出")+'</span></div>'+
-        '<div class="d">'+escapeHtml(e.date)+"　·　"+escapeHtml(e.pay||"現金")+(e.note?"　·　"+escapeHtml(e.note):"")+'</div></div>'+
+        '<div class="main"><div class="t">'+escapeHtml(e.sub)+' <span class="major">'+escapeHtml(e.category)+'・'+(isInc?"收入":"支出")+'・'+escapeHtml(e.pay||"現金")+'</span></div>'+
+        '<div class="d">'+escapeHtml(e.date)+"　·　帳戶："+escapeHtml(acctOf(e))+"　·　"+escapeHtml(e.pay||"現金")+(e.note?"　·　"+escapeHtml(e.note):"")+'</div></div>'+
         '<div class="amt '+(isInc?"inc":"exp")+'">'+(isInc?"+":"−")+'NT$ '+fmt(e.amount)+'</div>'+
         '<button class="icon-btn" type="button" data-edit="'+e.id+'" aria-label="編輯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>'+
         '<button class="icon-btn" type="button" data-del="'+e.id+'" aria-label="刪除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>'+
@@ -909,7 +1036,7 @@
       b.addEventListener("click",function(){
         var e=entries.filter(function(x){return x.id===b.dataset.edit;})[0];
         if(!e) return;
-        form={type:e.type,category:e.category,editingId:e.id,pay:e.pay||"現金"};
+        form={type:e.type,category:e.category,editingId:e.id,pay:e.pay||"現金",account:acctOf(e)};
         $("subInput").value=e.sub; $("amountInput").value=e.amount;
         $("dateInput").value=e.date; $("noteInput").value=e.note||"";
         $("formTitle").textContent="編輯這一筆"; $("parsedNote").textContent="";
@@ -981,7 +1108,7 @@
         months.push(cycleStartOf(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(cycleDay).padStart(2,"0"))); }
       var data=months.map(function(m){
         var e2=0,i2=0;
-        entries.forEach(function(e){ if(cycleStartOf(e.date)===m){ if(e.type==="income") i2+=e.amount; else e2+=e.amount; } });
+        entries.forEach(function(e){ if(cycleStartOf(e.date)===m && (accountFilter==="全部帳戶"||acctOf(e)===accountFilter)){ if(e.type==="income") i2+=e.amount; else e2+=e.amount; } });
         return {m:m,exp:e2,inc:i2};
       });
       var mx=Math.max.apply(null,data.map(function(d){return Math.max(d.exp,d.inc);}).concat([1]));
@@ -1071,8 +1198,8 @@
     if(!list.length){ toast("這個期間沒有帳目可匯出"); return; }
     if(typeof XLSX==="undefined"){
       /* CDN 沒載到時退回 CSV，Excel 一樣打得開 */
-      var rows=[["日期","收支","大項","小項","金額","付款方式","備註"]].concat(list.map(function(e){
-        return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.pay||"現金", e.note||""];
+      var rows=[["日期","帳戶","收支","大項","小項","金額","付款方式","備註"]].concat(list.map(function(e){
+        return [e.date, acctOf(e), e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.pay||"現金", e.note||""];
       }));
       var csv="\ufeff"+rows.map(function(r){
         return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(",");
@@ -1081,8 +1208,8 @@
       toast("Excel 元件沒載入，已改匯出 CSV（Excel 可開）");
       return;
     }
-    var detail=[["日期","收支","大項","小項","金額","付款方式","備註"]].concat(list.map(function(e){
-      return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.pay||"現金", e.note||""];
+    var detail=[["日期","帳戶","收支","大項","小項","金額","付款方式","備註"]].concat(list.map(function(e){
+      return [e.date, acctOf(e), e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.pay||"現金", e.note||""];
     }));
     var byCat={};
     list.forEach(function(e){
@@ -1097,7 +1224,7 @@
     );
     var wb=XLSX.utils.book_new();
     var ws1=XLSX.utils.aoa_to_sheet(detail);
-    ws1["!cols"]=[{wch:13},{wch:8},{wch:10},{wch:16},{wch:13},{wch:11},{wch:28}];
+    ws1["!cols"]=[{wch:13},{wch:12},{wch:8},{wch:10},{wch:16},{wch:13},{wch:11},{wch:28}];
     var ws2=XLSX.utils.aoa_to_sheet(statRows);
     ws2["!cols"]=[{wch:10},{wch:16},{wch:8},{wch:8},{wch:14}];
     XLSX.utils.book_append_sheet(wb,ws1,"帳目明細");
@@ -1203,7 +1330,7 @@
     entries.unshift({
       id:"e"+Date.now()+Math.floor(Math.random()*9999),
       type:p.type, category:p.category, sub:p.sub, amount:p.amount,
-      date:p.date, pay:quickPay, note:""
+      date:p.date, pay:quickPay, account:currentAccount, note:""
     });
     persist(); render();
     session.added++;
@@ -1408,7 +1535,24 @@
     $("cancelAddCardBtn").addEventListener("click",function(){
       $("addCardPanel").hidden=true; $("newCardInput").value="";
     });
+    $("confirmAddAccountBtn").addEventListener("click",function(){
+      var name=$("newAccountInput").value.trim();
+      if(!name){ toast("先填帳戶名稱"); $("newAccountInput").focus(); return; }
+      if(accounts.indexOf(name)===-1) accounts.push(name);
+      currentAccount=name; form.account=name; persistAccounts();
+      $("newAccountInput").value=""; $("addAccountPanel").hidden=true;
+      syncQuickAccount(); syncAccountFilter(); syncFormUI(); render();
+      toast("已新增帳戶："+name+"，目前記到這個帳戶");
+    });
+    $("cancelAddAccountBtn").addEventListener("click",function(){
+      $("addAccountPanel").hidden=true; $("newAccountInput").value="";
+    });
+    $("newAccountInput").addEventListener("keydown",function(ev){
+      if(ev.key==="Enter"){ ev.preventDefault(); $("confirmAddAccountBtn").click(); }
+    });
     syncQuickPay();
+    syncQuickAccount();
+    syncAccountFilter();
 
   function showPage(name){
     Array.prototype.forEach.call(document.querySelectorAll(".page"),function(pg){
