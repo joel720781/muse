@@ -198,6 +198,19 @@
       <div class="transcript" id="transcript"></div>
       <div class="say">連續說 <b>加油 460</b> 停一下，再說 <b>午餐 120</b>，兩筆都會自動加入；按麥克風停止</div>
     </div>
+    <div class="form-grid" style="margin-top:14px">
+      <div class="field">
+        <label for="quickDate">記帳日期（語音／打字用這個）</label>
+        <input id="quickDate" type="date">
+      </div>
+      <div class="field">
+        <label>付款方式（語音／打字用這個）</label>
+        <div class="seg" id="quickPaySeg">
+          <button type="button" data-pay="現金">現金</button>
+          <button type="button" data-pay="信用卡">信用卡</button>
+        </div>
+      </div>
+    </div>
     <div class="text-row">
       <input id="textInput" type="text" placeholder="也可以打字：加油460、午餐120、買材料1280" autocomplete="off">
       <button class="btn primary" id="parseBtn" type="button">解析</button>
@@ -246,6 +259,13 @@
       <div class="field">
         <label for="dateInput">日期</label>
         <input id="dateInput" type="date">
+      </div>
+      <div class="field">
+        <label>付款方式</label>
+        <div class="seg" id="paySeg">
+          <button type="button" data-pay="現金">現金</button>
+          <button type="button" data-pay="信用卡">信用卡</button>
+        </div>
       </div>
       <div class="field full">
         <label for="noteInput">備註（可留空）</label>
@@ -354,7 +374,8 @@
   var customCats = loadCustomCats();
   var entries = load();
   migrateLegacyCategories();
-  var form = { type:"expense", category:"其他", editingId:null };
+  var form = { type:"expense", category:"其他", editingId:null, pay:"現金" };
+  var quickPay = "現金";
   var newCatType = "expense";
   var monthFilter = currentMonth();
 
@@ -487,10 +508,11 @@
 
   function applyParsed(p, sourceLabel, opts){
     if(!p) return;
-    form.type = p.type; form.category = p.category; form.editingId = null;
+    form.type = p.type; form.category = p.category; form.editingId = null; form.pay = quickPay;
     $("subInput").value = p.sub;
     $("amountInput").value = (p.amount===null ? "" : p.amount);
-    $("dateInput").value = p.date;
+    $("dateInput").value = /昨天|昨日|前天|明天/.test(p.raw||"") ? p.date : ($("quickDate").value || p.date);
+    form.pay = quickPay;
     $("noteInput").value = "";
     $("formTitle").textContent = "確認這一筆";
     $("parsedNote").textContent =
@@ -534,6 +556,8 @@
       var on = seg[j].dataset.type===form.type;
       seg[j].className = on ? (form.type==="income"?"on-inc":"on-exp") : "";
     }
+    var pseg=$("paySeg").children;
+    for(var k=0;k<pseg.length;k++){ pseg[k].className = pseg[k].dataset.pay===form.pay ? "on-exp" : ""; }
     $("saveBtn").textContent = form.editingId ? "更新這一筆" : "儲存這一筆";
   }
   /* ---------- 自訂大項 ---------- */
@@ -596,10 +620,10 @@
     toast("已新增"+typeLabel+"大項："+name+(otherSide?"（另一邊也有同名大項，兩邊分開算）":""));
   }
   function clearForm(){
-    form={type:"expense",category:"其他",editingId:null};
+    form={type:"expense",category:"其他",editingId:null,pay:quickPay};
     $("subInput").value=""; $("amountInput").value=""; $("noteInput").value="";
     $("textInput").value=""; $("transcript").textContent="";
-    $("dateInput").value=todayStr(); $("parsedNote").textContent="";
+    $("dateInput").value=$("quickDate").value||todayStr(); $("parsedNote").textContent="";
     $("formTitle").textContent="確認這一筆"; syncFormUI();
   }
   function saveEntry(){
@@ -610,7 +634,7 @@
     var data={
       id: form.editingId || ("e"+Date.now()+Math.floor(Math.random()*9999)),
       type:form.type, category:form.category, sub:sub, amount:amount,
-      date:$("dateInput").value||todayStr(), note:$("noteInput").value.trim()
+      date:$("dateInput").value||todayStr(), pay:form.pay||"現金", note:$("noteInput").value.trim()
     };
     if(form.editingId){
       entries=entries.map(function(e){ return e.id===form.editingId?data:e; });
@@ -679,7 +703,7 @@
       return '<div class="entry'+(isInc?" inc":"")+'">'+
         '<div class="dot">'+escapeHtml(e.category.slice(0,2))+'</div>'+
         '<div class="main"><div class="t">'+escapeHtml(e.sub)+' <span class="major">'+escapeHtml(e.category)+'・'+(isInc?"收入":"支出")+'</span></div>'+
-        '<div class="d">'+escapeHtml(e.date)+(e.note?"　·　"+escapeHtml(e.note):"")+'</div></div>'+
+        '<div class="d">'+escapeHtml(e.date)+"　·　"+escapeHtml(e.pay||"現金")+(e.note?"　·　"+escapeHtml(e.note):"")+'</div></div>'+
         '<div class="amt '+(isInc?"inc":"exp")+'">'+(isInc?"+":"−")+'NT$ '+fmt(e.amount)+'</div>'+
         '<button class="icon-btn" type="button" data-edit="'+e.id+'" aria-label="編輯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>'+
         '<button class="icon-btn" type="button" data-del="'+e.id+'" aria-label="刪除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>'+
@@ -697,7 +721,7 @@
       b.addEventListener("click",function(){
         var e=entries.filter(function(x){return x.id===b.dataset.edit;})[0];
         if(!e) return;
-        form={type:e.type,category:e.category,editingId:e.id};
+        form={type:e.type,category:e.category,editingId:e.id,pay:e.pay||"現金"};
         $("subInput").value=e.sub; $("amountInput").value=e.amount;
         $("dateInput").value=e.date; $("noteInput").value=e.note||"";
         $("formTitle").textContent="編輯這一筆"; $("parsedNote").textContent="";
@@ -718,8 +742,8 @@
     if(!list.length){ toast("這個期間沒有帳目可匯出"); return; }
     if(typeof XLSX==="undefined"){
       /* CDN 沒載到時退回 CSV，Excel 一樣打得開 */
-      var rows=[["日期","收支","大項","小項","金額","備註"]].concat(list.map(function(e){
-        return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.note||""];
+      var rows=[["日期","收支","大項","小項","金額","付款方式","備註"]].concat(list.map(function(e){
+        return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.pay||"現金", e.note||""];
       }));
       var csv="\ufeff"+rows.map(function(r){
         return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(",");
@@ -728,8 +752,8 @@
       toast("Excel 元件沒載入，已改匯出 CSV（Excel 可開）");
       return;
     }
-    var detail=[["日期","收支","大項","小項","金額","備註"]].concat(list.map(function(e){
-      return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.note||""];
+    var detail=[["日期","收支","大項","小項","金額","付款方式","備註"]].concat(list.map(function(e){
+      return [e.date, e.type==="income"?"收入":"支出", e.category, e.sub, e.amount, e.pay||"現金", e.note||""];
     }));
     var byCat={};
     list.forEach(function(e){
@@ -744,7 +768,7 @@
     );
     var wb=XLSX.utils.book_new();
     var ws1=XLSX.utils.aoa_to_sheet(detail);
-    ws1["!cols"]=[{wch:13},{wch:8},{wch:10},{wch:16},{wch:13},{wch:28}];
+    ws1["!cols"]=[{wch:13},{wch:8},{wch:10},{wch:16},{wch:13},{wch:11},{wch:28}];
     var ws2=XLSX.utils.aoa_to_sheet(statRows);
     ws2["!cols"]=[{wch:10},{wch:16},{wch:8},{wch:8},{wch:14}];
     XLSX.utils.book_append_sheet(wb,ws1,"帳目明細");
@@ -850,7 +874,7 @@
     entries.unshift({
       id:"e"+Date.now()+Math.floor(Math.random()*9999),
       type:p.type, category:p.category, sub:p.sub, amount:p.amount,
-      date:p.date, note:""
+      date:(/昨天|昨日|前天|明天/.test(combined) ? p.date : ($("quickDate").value||p.date)), pay:quickPay, note:""
     });
     persist(); render();
     session.added++;
@@ -1038,7 +1062,20 @@
   $("newCatInput").addEventListener("keydown",function(ev){
     if(ev.key==="Enter"){ ev.preventDefault(); confirmAddCat(); }
   });
-  $("saveBtn").addEventListener("click",saveEntry);
+  function syncQuickPay(){
+      var q=$("quickPaySeg").children;
+      for(var i=0;i<q.length;i++){ q[i].className=q[i].dataset.pay===quickPay?"on-exp":""; }
+    }
+    Array.prototype.forEach.call($("quickPaySeg").children,function(b){
+      b.addEventListener("click",function(){ quickPay=b.dataset.pay; form.pay=quickPay; syncQuickPay(); syncFormUI(); });
+    });
+    Array.prototype.forEach.call($("paySeg").children,function(b){
+      b.addEventListener("click",function(){ form.pay=b.dataset.pay; syncFormUI(); });
+    });
+    $("quickDate").value=todayStr();
+    $("dateInput").value=todayStr();
+    syncQuickPay();
+    $("saveBtn").addEventListener("click",saveEntry);
   $("clearBtn").addEventListener("click",clearForm);
   $("exportBtn").addEventListener("click",exportExcel);
   $("downloadBtn").addEventListener("click",downloadHtml);
