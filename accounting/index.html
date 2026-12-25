@@ -445,9 +445,13 @@
   var quickPay = "現金";
   var CARDS_KEY = STORE_KEY + "-cards-v1";
   var payMethods = (function(){
-    var def=["現金","悠遊卡","富邦卡"];
+    var def=["現金","信用卡","悠遊卡"];
     try{ var o=JSON.parse(localStorage.getItem(CARDS_KEY)||"null");
-      if(Array.isArray(o)&&o.length) return o.filter(function(c){return typeof c==="string"&&c.trim();});
+      if(Array.isArray(o)&&o.length){
+        var arr=o.filter(function(c){return typeof c==="string"&&c.trim();});
+        if(arr.join(",")==="現金,悠遊卡,富邦卡") return def;
+        return arr;
+      }
     }catch(e){}
     return def;
   })();
