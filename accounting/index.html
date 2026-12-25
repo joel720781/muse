@@ -161,6 +161,35 @@
     .card{padding:16px}
     h1{font-size:23px}
   }
+
+  .ana-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#11142f;border:1px solid var(--line);border-radius:14px;padding:5px;margin:12px 0}
+  .ana-tabs button{border:none;background:transparent;border-radius:10px;color:var(--muted);font-weight:900;padding:9px 2px;font-size:13.5px}
+  .ana-tabs button.on{background:linear-gradient(135deg,var(--violet),var(--blue));color:#fff}
+  .ana-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .ana-seg{display:grid;grid-template-columns:1fr 1fr;background:#11142f;border:1px solid var(--line);border-radius:11px;padding:3px}
+  .ana-seg button{border:none;background:transparent;border-radius:8px;font-weight:900;color:var(--muted);padding:7px 16px}
+  .ana-seg button.on-exp{background:rgba(251,113,133,.22);color:#fda4af}
+  .ana-seg button.on-inc{background:rgba(62,207,142,.2);color:#6ee7b7}
+  .pnl{font-weight:900;color:var(--green)} .pnl.neg{color:var(--red)}
+  .donut-wrap{display:flex;justify-content:center;padding:8px 0 2px}
+  .ana-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .ana-row:last-child{border-bottom:none}
+  .ana-dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;color:#10132e;flex:none}
+  .ana-row .nm{flex:1;min-width:0;font-weight:800}
+  .ana-row .ct{color:var(--faint);font-size:13px;width:52px;text-align:right}
+  .ana-row .am{font-weight:900;width:118px;text-align:right}
+  .ana-row .pc{color:var(--muted);font-size:12.5px;width:48px;text-align:right}
+  .trend{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:16px}
+  .trend .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+  .trend .bars{display:flex;align-items:flex-end;gap:2px;height:112px}
+  .trend .bar-e{width:9px;background:var(--red);border-radius:3px 3px 0 0;min-height:2px}
+  .trend .bar-i{width:9px;background:var(--green);border-radius:3px 3px 0 0;min-height:2px}
+  .trend .ml{font-size:11px;color:var(--faint)}
+  .budget-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+  .budget-row input{background:#11142f;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 10px;width:100%;box-sizing:border-box}
+  .budget-bar{height:8px;background:#11142f;border-radius:99px;overflow:hidden;margin-top:5px}
+  .budget-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--blue))}
+  .budget-bar i.over{background:var(--red)}
 </style>
 </head>
 <body>
@@ -277,6 +306,18 @@
       <button class="save-btn" id="saveBtn" type="button">儲存這一筆</button>
       <button class="ghost-btn" id="clearBtn" type="button">清空</button>
     </div>
+  </section>
+
+
+  <section class="card" id="analysisCard">
+    <h2>財務分析</h2>
+    <div class="ana-tabs" id="anaTabs">
+      <button type="button" data-tab="cat" class="on">分類報告</button>
+      <button type="button" data-tab="trend">趨勢變化</button>
+      <button type="button" data-tab="budget">預算管理</button>
+      <button type="button" data-tab="review">支出回顧</button>
+    </div>
+    <div id="anaBody"></div>
   </section>
 
   <section class="card">
@@ -693,6 +734,7 @@
     $("stats").innerHTML=statsHtml ||
       '<div class="empty">這個期間還沒有帳目。<br>說一句「加油 460」就會出現在這裡。</div>';
 
+    renderAnalysis();
     var box=$("list");
     if(!list.length){
       box.innerHTML='<div class="empty">還沒有帳目。按上面麥克風說第一筆，或點範例試解析。</div>';
@@ -733,6 +775,126 @@
   function escapeHtml(s){
     return String(s==null?"":s).replace(/[&<>"']/g,function(c){
       return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+
+  /* ---------- 財務分析 ---------- */
+  var anaTab="cat", anaType="expense";
+  var ANA_COLORS=["#8b7cf6","#4f8ef7","#38c8d8","#3ecf8e","#fbbf24","#fb7185","#f472b6","#a3e635","#facc15","#60a5fa","#34d399","#f97316","#e879f9","#94a3b8","#fda4af","#7dd3fc"];
+  var BUDGET_KEY="voice-accounting-budgets-v1";
+  function loadBudgets(){ try{ return JSON.parse(localStorage.getItem(BUDGET_KEY)||"{}"); }catch(e){ return {}; } }
+  function saveBudgets(b){ try{ localStorage.setItem(BUDGET_KEY,JSON.stringify(b)); }catch(e){} }
+  function catAgg(list,type){
+    var by={};
+    list.filter(function(e){return (type==="income")===(e.type==="income");}).forEach(function(e){
+      if(!by[e.category]) by[e.category]={total:0,count:0};
+      by[e.category].total+=e.amount; by[e.category].count++;
+    });
+    return Object.keys(by).map(function(c){return {cat:c,total:by[c].total,count:by[c].count};})
+      .sort(function(a,b){return b.total-a.total;});
+  }
+  function renderAnalysis(){
+    var body=$("anaBody"); if(!body) return;
+    var list=visibleEntries();
+    var exp=0,inc=0;
+    list.forEach(function(e){ if(e.type==="income") inc+=e.amount; else exp+=e.amount; });
+    var pnl=inc-exp;
+    var head='<div class="ana-head"><div class="ana-seg" id="anaTypeSeg">'+
+      '<button type="button" data-at="expense" class="'+(anaType==="expense"?"on-exp":"")+'">支出</button>'+
+      '<button type="button" data-at="income" class="'+(anaType==="income"?"on-inc":"")+'">收入</button></div>'+
+      '<div>損益 <span class="pnl'+(pnl<0?" neg":"")+'">'+(pnl>=0?"+":"−")+' $'+fmt(Math.abs(pnl))+'</span></div></div>';
+
+    if(anaTab==="cat"){
+      var agg=catAgg(list,anaType);
+      var total=anaType==="income"?inc:exp;
+      var R=70,C=2*Math.PI*R,off=0,segs="";
+      agg.forEach(function(g,i){
+        var frac=total>0?g.total/total:0;
+        segs+='<circle cx="90" cy="90" r="'+R+'" fill="none" stroke="'+ANA_COLORS[i%ANA_COLORS.length]+
+          '" stroke-width="26" stroke-dasharray="'+Math.max(frac*C-2,0)+' '+C+
+          '" stroke-dashoffset="'+(-off*C)+'" transform="rotate(-90 90 90)"/>';
+        off+=frac;
+      });
+      if(!agg.length) segs='<circle cx="90" cy="90" r="'+R+'" fill="none" stroke="#323a75" stroke-width="26"/>';
+      var donut='<div class="donut-wrap"><svg width="210" height="210" viewBox="0 0 180 180">'+segs+
+        '<text x="90" y="82" text-anchor="middle" fill="#a7add6" font-size="15" font-weight="700">'+(anaType==="income"?"收入":"支出")+'</text>'+
+        '<text x="90" y="108" text-anchor="middle" fill="'+(anaType==="income"?"#3ecf8e":"#fb7185")+'" font-size="19" font-weight="900">$'+fmt(total)+'</text></svg></div>';
+      var rows=agg.map(function(g,i){
+        var pct=total>0?Math.round(g.total/total*100):0;
+        return '<div class="ana-row"><div class="ana-dot" style="background:'+ANA_COLORS[i%ANA_COLORS.length]+'">'+escapeHtml(g.cat.slice(0,2))+'</div>'+
+          '<div class="nm">'+escapeHtml(g.cat)+'</div><div class="ct">'+g.count+' 筆</div>'+
+          '<div class="am">$'+fmt(g.total)+'</div><div class="pc">'+pct+'%</div></div>';
+      }).join("");
+      body.innerHTML=head+donut+'<div style="color:var(--muted);font-weight:800;margin:6px 0 2px">分類資訊</div>'+
+        (rows||'<div class="empty">這個期間還沒有'+(anaType==="income"?"收入":"支出")+'。</div>');
+    }
+    else if(anaTab==="trend"){
+      var months=[],now=new Date();
+      for(var i=11;i>=0;i--){ var d=new Date(now.getFullYear(),now.getMonth()-i,1);
+        months.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")); }
+      var data=months.map(function(m){
+        var e2=0,i2=0;
+        entries.forEach(function(e){ if(e.date.slice(0,7)===m){ if(e.type==="income") i2+=e.amount; else e2+=e.amount; } });
+        return {m:m,exp:e2,inc:i2};
+      });
+      var mx=Math.max.apply(null,data.map(function(d){return Math.max(d.exp,d.inc);}).concat([1]));
+      var cols=data.map(function(d){
+        return '<div class="col"><div class="bars"><div class="bar-i" style="height:'+Math.max(d.inc/mx*112,2)+'px" title="收入 $'+fmt(d.inc)+'"></div>'+
+          '<div class="bar-e" style="height:'+Math.max(d.exp/mx*112,2)+'px" title="支出 $'+fmt(d.exp)+'"></div></div>'+
+          '<div class="ml">'+parseInt(d.m.slice(5),10)+'月</div></div>';
+      }).join("");
+      var cur=data[data.length-1],prev=data[data.length-2]||{exp:0,inc:0};
+      function diff(a,b){ if(!b) return "—"; var v=Math.round((a-b)/b*100); return (v>=0?"+":"")+v+"%"; }
+      body.innerHTML=head+'<div class="trend">'+cols+'</div>'+
+        '<div style="color:var(--muted);font-size:13px;margin-top:8px">綠＝收入、紅＝支出（近 12 個月）。本月支出 $'+fmt(cur.exp)+
+        '（較上月 '+diff(cur.exp,prev.exp)+'）、收入 $'+fmt(cur.inc)+'（較上月 '+diff(cur.inc,prev.inc)+'）。</div>';
+    }
+    else if(anaTab==="budget"){
+      var budgets=loadBudgets();
+      var aggE=catAgg(list,"expense");
+      var cats=categoriesFor("expense").slice();
+      aggE.forEach(function(g){ if(cats.indexOf(g.cat)===-1) cats.push(g.cat); });
+      var spent={}; aggE.forEach(function(g){ spent[g.cat]=g.total; });
+      var rowsB=cats.map(function(c){
+        var b=budgets[c]||0,sp=spent[c]||0;
+        var pct=b>0?Math.min(sp/b*100,100):0,over=b>0&&sp>b;
+        return '<div class="budget-row"><div><b>'+escapeHtml(c)+'</b> <span style="color:var(--muted);font-size:12.5px">已花 $'+fmt(sp)+
+          (b>0?(' / 預算 $'+fmt(b)+(over?'，超支 $'+fmt(sp-b):'，剩 $'+fmt(b-sp))):'')+'</span>'+
+          (b>0?'<div class="budget-bar"><i class="'+(over?"over":"")+'" style="width:'+pct+'%"></i></div>':'')+
+          '</div><input type="number" inputmode="decimal" min="0" placeholder="月預算" value="'+(b||"")+'" data-budget="'+escapeHtml(c)+'"></div>';
+      }).join("");
+      body.innerHTML=head+'<p class="hint" style="margin:8px 0">幫每個大項設每月預算，照目前選的月份算已花多少；留空就是不設。</p>'+rowsB;
+      Array.prototype.forEach.call(body.querySelectorAll("[data-budget]"),function(inp){
+        inp.addEventListener("change",function(){
+          var bb=loadBudgets(); var v=parseFloat(inp.value);
+          if(v>0) bb[inp.dataset.budget]=v; else delete bb[inp.dataset.budget];
+          saveBudgets(bb); renderAnalysis(); toast("預算已儲存");
+        });
+      });
+    }
+    else{
+      var exps=list.filter(function(e){return e.type!=="income";}).sort(function(a,b){return b.amount-a.amount;});
+      var cash=0,card=0;
+      exps.forEach(function(e){ if(e.pay==="信用卡") card+=e.amount; else cash+=e.amount; });
+      var days=1, now=new Date();
+      if(monthFilter){ var y=+monthFilter.slice(0,4),mo=+monthFilter.slice(5,7);
+        var isCur=(y===now.getFullYear()&&mo===now.getMonth()+1);
+        days=isCur?now.getDate():new Date(y,mo,0).getDate(); }
+      var top=exps.slice(0,5).map(function(e){
+        return '<div class="ana-row"><div class="ana-dot" style="background:#fbbf24">'+escapeHtml(e.category.slice(0,2))+'</div>'+
+          '<div class="nm">'+escapeHtml(e.sub)+' <span style="color:var(--faint);font-size:12px">'+escapeHtml(e.date)+'・'+escapeHtml(e.pay||"現金")+'</span></div>'+
+          '<div class="am">$'+fmt(e.amount)+'</div></div>';
+      }).join("");
+      body.innerHTML=head+
+        '<div style="margin:10px 0;color:var(--muted);line-height:1.9">總支出 <b style="color:var(--text)">$'+fmt(exp)+'</b>，共 '+exps.length+' 筆'+
+        (monthFilter?('，平均每天 $'+fmt(Math.round(exp/days))):'')+'<br>現金 $'+fmt(cash)+'（'+(exp?Math.round(cash/exp*100):0)+'%）・信用卡 $'+fmt(card)+'（'+(exp?Math.round(card/exp*100):0)+'%）</div>'+
+        '<div style="color:var(--muted);font-weight:800;margin:6px 0 2px">最大五筆支出</div>'+
+        (top||'<div class="empty">這個期間還沒有支出。</div>');
+    }
+    var seg2=$("anaTypeSeg");
+    if(seg2) Array.prototype.forEach.call(seg2.children,function(b){
+      b.addEventListener("click",function(){ anaType=b.dataset.at; renderAnalysis(); });
     });
   }
 
@@ -1071,6 +1233,13 @@
     });
     Array.prototype.forEach.call($("paySeg").children,function(b){
       b.addEventListener("click",function(){ form.pay=b.dataset.pay; syncFormUI(); });
+    });
+    Array.prototype.forEach.call($("anaTabs").children,function(b){
+      b.addEventListener("click",function(){
+        anaTab=b.dataset.tab;
+        Array.prototype.forEach.call($("anaTabs").children,function(x){ x.classList.toggle("on",x===b); });
+        renderAnalysis();
+      });
     });
     $("quickDate").value=todayStr();
     $("dateInput").value=todayStr();
