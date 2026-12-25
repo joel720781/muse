@@ -455,10 +455,29 @@
   function buildPayChips(boxId,current,onPick,showAdd){
     var box=$(boxId); if(!box) return; box.innerHTML="";
     payMethods.forEach(function(c){
+      var wrap=document.createElement("span");
+      wrap.style.cssText="display:inline-flex;align-items:center;gap:2px";
       var b=document.createElement("button");
       b.type="button"; b.className="cat-chip"+(c===current?" on":""); b.textContent=c;
       b.addEventListener("click",function(){ onPick(c); });
-      box.appendChild(b);
+      wrap.appendChild(b);
+      if(showAdd){
+        var del=document.createElement("button");
+        del.type="button"; del.textContent="×"; del.title="刪除卡片："+c;
+        del.setAttribute("aria-label","刪除卡片 "+c);
+        del.style.cssText="border:1px solid var(--line);background:#141838;color:var(--muted);border-radius:999px;width:26px;height:26px;font-weight:900;line-height:1";
+        del.addEventListener("click",function(){
+          if(payMethods.length<=1){ toast("至少要留一個付款方式"); return; }
+          payMethods=payMethods.filter(function(x){return x!==c;});
+          persistCards();
+          if(quickPay===c) quickPay=payMethods[0];
+          if(form.pay===c) form.pay=payMethods[0];
+          syncQuickPay(); syncFormUI();
+          toast("已刪除卡片："+c+"（舊帳目不受影響）");
+        });
+        wrap.appendChild(del);
+      }
+      box.appendChild(wrap);
     });
     if(showAdd){
       var add=document.createElement("button");
