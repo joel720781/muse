@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>刷哪張卡？信用卡回饋查詢</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#14121f;color:#ece9f7;padding:16px;max-width:640px;margin:auto}
+h1{font-size:22px;margin:8px 0 4px}.sub{color:#a49fc4;font-size:13px;margin-bottom:16px}
+label{font-size:13px;color:#a49fc4;display:block;margin:12px 0 6px}
+select,input[type=number]{width:100%;padding:14px;font-size:17px;border-radius:12px;border:1px solid #3a3560;background:#1e1b33;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{padding:9px 13px;border-radius:999px;border:1px solid #3a3560;background:#1e1b33;color:#cfc9ec;font-size:14px;cursor:pointer}
+.chip.on{background:#5b4bc4;color:#fff;border-color:#5b4bc4}
+.card{background:#1e1b33;border:1px solid #322d55;border-radius:14px;padding:13px 15px;margin:10px 0;display:flex;gap:12px;align-items:flex-start}
+.rank{font-size:20px;font-weight:800;color:#8f7ff5;min-width:30px}
+.card.top{border-color:#7a68e8;background:#262145}
+.name{font-weight:700;font-size:16px}.note{color:#a49fc4;font-size:12.5px;margin-top:3px;line-height:1.5}
+.rate{margin-left:auto;text-align:right;white-space:nowrap}.pct{font-size:20px;font-weight:800;color:#7ee2b8}.amt{color:#cfc9ec;font-size:13px}
+details{margin-top:22px}summary{cursor:pointer;color:#a49fc4;font-size:14px;padding:8px 0}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid #2a2650;font-size:14.5px}
+.toggle input{width:20px;height:20px;accent-color:#5b4bc4}
+.foot{color:#7d78a3;font-size:12px;line-height:1.7;margin:20px 0 40px}
+.warn{color:#f2c879}
+</style></head><body>
+<h1>💳 刷哪張卡？</h1>
+<div class="sub">選場景、輸入金額，即時看你的卡回饋排序。資料查證：2026-12-26，多數權益至 2026-12-31，刷前以銀行公告為準。</div>
+
+<label>消費場景</label>
+<div class="chips" id="chips"></div>
+<label>金額（NT$）</label>
+<input type="number" id="amt" value="1000" min="0" inputmode="numeric">
+<div id="list"></div>
+
+<details><summary>⚙️ 我的卡片（勾選啟用，停用的卡取消勾選）</summary><div id="toggles"></div></details>
+
+<div class="foot">
+・預估回饋＝金額×回饋率，點數以 1 點＝1 元估算（LINE POINTS、蝦幣、和泰Points、OPENPOINT、遠傳幣、小樹點、台新Point）。<br>
+・有月上限的卡，預估已把加碼上限算進去（假設本月還沒刷過該通路）。<br>
+・海外回饋未扣 1.5% 國外交易手續費，實際淨回饋要再減。<br>
+・標「待確認」的卡查不到現行規則，不列入排序，請告訴我是哪張卡再補。<br>
+・回饋規則來源：各銀行官網與信用卡整理站 2026 年下半年公告，2026-12-26 查證。
+</div>
+
+<script>
+const SCENES=[["general","一般消費"],["shopee","蝦皮購物"],["online","其他網購"],["linepay","LINE Pay"],["mobile","行動支付"],["gas","加油"],["conv","超商"],["market","超市量販"],["dining","餐飲外送"],["overseas","海外"],["stream","影音訂閱"],["travel","旅遊訂房"]];
+// r: 各場景回饋%（null=待確認不排序）；cap: 加碼月上限(元)，base: 基本回饋%（超過上限後適用）
+const CARDS=[
+{name:"國泰蝦皮聯名卡",r:{general:.5,shopee:4,online:.5,linepay:.5,mobile:.5,gas:.5,conv:.5,market:.5,dining:7,overseas:.5,stream:.5,travel:7},note:"蝦皮站內最高4%蝦幣（月累積滿3,000；商城2%+國泰2%），站外0.5%。指定外送/交通/旅遊登錄最高7%（每波上限3,000蝦幣）。"},
+{name:"台新 Richart 卡（@GoGo黑卡）",r:{general:.3,shopee:3.3,online:3.3,linepay:2.3,mobile:3.8,gas:3.3,conv:3.3,market:3.3,dining:3.3,overseas:3.3,stream:3.3,travel:3.3},note:"需在Richart Life切換對應方案＋台新帳戶自扣升Level 2才有3.3~3.8%（未切換僅0.3%）。超商限台新Pay、LINE Pay限Pay著刷2.3%。"},
+{name:"台新 Richart 卡（藍卡）",r:{general:.3,shopee:3.3,online:3.3,linepay:2.3,mobile:3.8,gas:3.3,conv:3.3,market:3.3,dining:3.3,overseas:3.3,stream:3.3,travel:3.3},note:"與@GoGo卡同一權益池（切換方案共用），兩張擇一刷即可。"},
+{name:"聯邦 LINE Bank 聯名卡",r:{general:1,shopee:4,online:4,linepay:1,mobile:1,gas:1,conv:1,market:1,dining:1,overseas:2.5,stream:5.5,travel:1},cap:300,base:1,note:"國內1%/國外2.5%無上限；指定網購影音（含蝦皮、Netflix）額外3%，月上限300元。"},
+{name:"中信 LINE Pay 卡",r:{general:1,shopee:5,online:1,linepay:1,mobile:1,gas:1,conv:1,market:1,dining:5,overseas:2.8,stream:1,travel:1},note:"國內1%/國外實體2.8% LINE POINTS無上限；蝦皮、Uber Eats、星巴克登錄最高5%（每季上限100點、限量登錄）；國外實體登錄最高5%。"},
+{name:"玉山 U Bear 卡（黃色貓咪）",r:{general:1,shopee:3,online:3,linepay:3,mobile:3,gas:1,conv:1,market:1,dining:1,overseas:1,stream:10,travel:1},cap:150,base:1,note:"一般1%（需帳單e化+自扣）；網路/行動支付3%（加碼月上限150元）；指定影音訂閱10%（月上限100元）。"},
+{name:"新光寰宇現金回饋卡（猴子）",r:{general:1,shopee:3,online:3,linepay:3,mobile:3,gas:1,conv:1,market:1,dining:1,overseas:3,stream:3,travel:3},cap:200,base:1,note:"國內1%/國外3%（需電子帳單+自扣任務）；指定行動支付/網購（含蝦皮）3%，加碼月上限200點。2027起換台新Richart卡。卡名待你確認。"},
+{name:"樂天 Panda J 卡",r:{general:.5,shopee:.5,online:.5,linepay:3,mobile:3,gas:3,conv:.5,market:.5,dining:.5,overseas:1.5,stream:.5,travel:3},cap:250,base:.5,note:"國內0.5%；LINE Pay/街口/指定加油站/航空旅行社3%（加碼月上限250元）；海外1.5%，日韓泰實體4%（加碼上限300）。"},
+{name:"富邦 J 卡 OMIYAGE 達摩",r:{general:1,shopee:1,online:1,linepay:1,mobile:1,gas:1,conv:1,market:1,dining:1,overseas:3,stream:1,travel:1},note:"國內1%（需電子帳單或自扣，未設0.5%）；日韓泰3%無上限，實體單筆滿千登錄最高6%（每季加碼上限1,000）。"},
+{name:"國泰 CUBE 卡（eTag鈦金）",r:{general:.3,shopee:3,online:3,linepay:.3,mobile:.3,gas:.3,conv:.3,market:3,dining:3,overseas:2.5,stream:3,travel:3},note:"舊鈦金商務卡已併入CUBE卡。需切換權益方案：玩數位/樂饗購/趣旅行指定通路Level2為3%小樹點，一般消費0.3%。"},
+{name:"中信 uniopen 聯名卡",r:{general:1,shopee:1,online:1,linepay:1,mobile:1,gas:1,conv:3,market:3,dining:1,overseas:2,stream:1,travel:1},cap:500,base:1,note:"國內1%/國外2% OPENPOINT無上限；統一集團（7-ELEVEN、康是美、萬家福）3%，加碼月上限500點。"},
+{name:"中信和泰聯名卡",r:{general:1,shopee:1,online:1,linepay:1,mobile:1,gas:2,conv:1,market:2,dining:1,overseas:2,stream:1,travel:2},note:"國內1%和泰Points無上限（需綁和泰Pay）；指定加油/量販/旅遊/國外2%；yoxi/iRent等和泰通路最高10%（月上限800點）。"},
+{name:"台新遠傳 friDay 卡",r:{general:.5,shopee:.5,online:.5,linepay:.5,mobile:.5,gas:5,conv:.5,market:.5,dining:5,overseas:.5,stream:.5,travel:5},cap:1500,base:.5,note:"一般0.5%遠傳幣；週二/五指定通路（中油直營/全國加油、旅遊訂房、遠傳）5%（需台新帳戶自扣，加碼月上限1,500幣）；週二五餐券最高10%。"},
+{name:"富邦悍將勇士聯名卡",r:{general:null,shopee:null,online:null,linepay:null,mobile:null,gas:null,conv:null,market:null,dining:5,overseas:null,stream:null,travel:5},cap:1000,base:0,note:"一般消費紅利點數（每20元1點，價值待確認）；全台餐飲/外送/KKday/Klook登錄5%刷卡金（每季上限1,000元、限量登錄）至2026/12/31。"},
+{name:"聯邦 New New Bank 金融卡",r:{general:null,shopee:null,online:null,linepay:null,mobile:null,gas:null,conv:5,market:null,dining:null,overseas:null,stream:null,travel:null},note:"這是VISA金融卡（Debit）不是信用卡。萊爾富消費現折5%無上限至2026/12/31；其他回饋待確認。"},
+{name:"中信中油聯名卡（白色 VISA 御璽）",r:{general:.26,shopee:.26,online:.26,linepay:.26,mobile:.26,gas:6.8,conv:.26,market:.26,dining:.26,overseas:.26,stream:.26,travel:.26},note:"加油最高6.8%需走中油Pay：週一線上儲值行動捷利卡單筆滿3,000享4%（平日儲值滿500享2%，儲值1萬最高回饋200），再用中油Pay加油享VIP點數2倍約2%＋中信紅利3倍約0.8%。一般消費每30元1點紅利約0.26%（當月帳單合格消費滿3,000才累點），只適合加油用。活動至2026/12/31。"},
+{name:"玉山鬼滅之刃卡（簽帳金融卡）",r:{},note:"這是簽帳金融卡（Debit）不是信用卡，且已停止申辦，不列入排序。"},
+];
+let scene="general";
+const saved=JSON.parse(localStorage.getItem("cards-enabled")||"{}");
+const chips=document.getElementById("chips"),list=document.getElementById("list"),amt=document.getElementById("amt"),tog=document.getElementById("toggles");
+SCENES.forEach(([k,label])=>{const b=document.createElement("button");b.className="chip"+(k===scene?" on":"");b.textContent=label;b.onclick=()=>{scene=k;document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");render()};chips.appendChild(b)});
+CARDS.forEach((c,i)=>{const d=document.createElement("div");d.className="toggle";d.innerHTML=`<span>${c.name}</span>`;const cb=document.createElement("input");cb.type="checkbox";cb.checked=saved[i]!==false;cb.onchange=()=>{saved[i]=cb.checked;localStorage.setItem("cards-enabled",JSON.stringify(saved));render()};d.appendChild(cb);tog.appendChild(d)});
+amt.oninput=render;
+function est(c,a){const rate=c.r[scene];if(rate==null)return null;let v=a*rate/100;
+ if(c.cap&&c.base!=null&&rate>c.base){const bonus=Math.min(a*(rate-c.base)/100,c.cap);v=a*c.base/100+bonus;}
+ return{rate,v}}
+function render(){const a=+amt.value||0;
+ const rows=CARDS.map((c,i)=>({c,i,e:saved[i]===false?null:est(c,a)})).filter(x=>x.e).sort((x,y)=>y.e.v-x.e.v);
+ list.innerHTML=rows.map((x,idx)=>`<div class="card${idx===0?" top":""}"><div class="rank">${idx+1}</div><div><div class="name">${x.c.name}</div><div class="note">${x.c.note}</div></div><div class="rate"><div class="pct">${x.e.rate}%</div><div class="amt">約 NT$${Math.round(x.e.v).toLocaleString()}</div></div></div>`).join("")
+ ||'<div class="card">這個場景沒有可排序的卡（待確認的卡不列入）</div>';}
+render();
+</script></body></html>
