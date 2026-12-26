@@ -19,9 +19,16 @@ details{margin-top:22px}summary{cursor:pointer;color:#a49fc4;font-size:14px;padd
 .warn{color:#f2c879}
 </style></head><body>
 <h1>💳 刷哪張卡？</h1>
-<div class="sub">選場景、輸入金額，即時看你的卡回饋排序。資料查證：2026-12-26，多數權益至 2026-12-31，刷前以銀行公告為準。</div>
+<div class="sub">先查商家（PChome、蝦皮、ChatGPT…），再看場景排序。資料查證：2026-12-26，多數權益至 2026-12-31，刷前以銀行公告為準。</div>
 
-<label>消費場景</label>
+<label>🏪 商家查詢（點商家或輸入名稱）</label>
+<input type="text" id="mq" placeholder="例如 PChome、蝦皮、ChatGPT" style="width:100%;padding:14px;font-size:17px;border-radius:12px;border:1px solid #3a3560;background:#1e1b33;color:#fff;margin-bottom:8px">
+<div class="chips" id="mchips"></div>
+<label>商家消費金額（NT$）</label>
+<input type="number" id="mamt" value="1000" min="0" inputmode="numeric">
+<div id="mlist"></div>
+<hr style="border-color:#2a2650;margin:24px 0 4px">
+<label>消費場景查詢</label>
 <div class="chips" id="chips"></div>
 <label>金額（NT$）</label>
 <input type="number" id="amt" value="1000" min="0" inputmode="numeric">
@@ -73,4 +80,36 @@ function render(){const a=+amt.value||0;
  list.innerHTML=rows.map((x,idx)=>`<div class="card${idx===0?" top":""}"><div class="rank">${idx+1}</div><div><div class="name">${x.c.name}</div><div class="note">${x.c.note}</div></div><div class="rate"><div class="pct">${x.e.rate}%</div><div class="amt">約 NT$${Math.round(x.e.v).toLocaleString()}</div></div></div>`).join("")
  ||'<div class="card">這個場景沒有可排序的卡（待確認的卡不列入）</div>';}
 render();
+
+// 商家細項：over 以卡片索引覆寫 [回饋%, 加碼上限, 基本%, 條件說明]；沒覆寫的卡用 fallback 場景回饋
+const MERCHANTS=[
+{name:"蝦皮",keys:"shopee 蝦皮購物",scene:"shopee",over:{}},
+{name:"PChome",keys:"pchome 24h 線上購物",scene:"online",over:{1:[3.3,null,null,"切「數趣刷」+台新帳戶自扣 Level 2；不含儲值/電子票券，混入整筆降0.3%"],2:[3.3,null,null,"與黑卡同一權益池，切「數趣刷」+自扣"],3:[4,300,1,"指定電商額外3%，加碼月上限300元"],9:[3,null,null,"切「玩數位」Level 2（國泰帳戶繳卡費）"],5:[3,150,1,"網路消費3%，加碼月上限150元"]}},
+{name:"momo",keys:"momo購物網",scene:"online",over:{1:[3.3,null,null,"切「數趣刷」+台新帳戶自扣 Level 2"],2:[3.3,null,null,"與黑卡同一權益池"],3:[4,300,1,"指定電商額外3%，加碼月上限300元"],9:[3,null,null,"切「玩數位」Level 2"],5:[3,150,1,"網路消費3%，加碼月上限150元"]}},
+{name:"ChatGPT / OpenAI",keys:"chatgpt openai gpt ai訂閱",scene:"overseas",over:{5:[10,100,1,"指定數位訂閱10%，月上限100元，限官網直接綁卡（App內購/Google Play代扣不算）至2027/2/28"],1:[3.3,null,null,"切「數趣刷」+自扣，官網訂閱"],2:[3.3,null,null,"與黑卡同一權益池"],9:[3,null,null,"切「玩數位」Level 2，App內訂閱也算"]},note:"美元計費，另扣約1.5%國外交易手續費，淨回饋要再減。"},
+{name:"Netflix / 影音訂閱",keys:"netflix disney spotify youtube 影音",scene:"stream",over:{5:[10,100,1,"指定影音10%，月上限100元"],3:[5.5,300,2.5,"國外2.5%+指定影音額外3%，加碼月上限300元"],1:[5,null,null,"切「Chill刷」指定影音5%至2026/12/31，之後以公告為準"],9:[3,null,null,"切「玩數位」Level 2"]},note:"美元計費另扣約1.5%手續費。"},
+{name:"Uber Eats",keys:"ubereats 外送",scene:"dining",over:{0:[7,3000,.5,"指定外送登錄最高7%蝦幣，每季上限3,000蝦幣"],13:[5,1000,0,"登錄5%刷卡金，每季上限1,000元，限量登錄"],4:[5,100,1,"登錄5% LINE POINTS，每季上限100點，限量登錄"],1:[3.3,null,null,"切「好饗刷」+自扣"],9:[3,null,null,"切「樂饗購」Level 2"]}},
+{name:"foodpanda",keys:"foodpanda 外送 熊貓",scene:"dining",over:{0:[7,3000,.5,"指定外送登錄最高7%蝦幣，每季上限3,000蝦幣"],13:[5,1000,0,"登錄5%刷卡金，每季上限1,000元，限量登錄"],1:[3.3,null,null,"切「好饗刷」+自扣"],9:[3,null,null,"切「樂饗購」Level 2"],4:[1,null,null,"無指定加碼，一般1%（另有折價碼活動）"]}},
+{name:"7-ELEVEN",keys:"7-11 711 統一超商",scene:"conv",over:{10:[3,500,1,"統一集團3%，加碼月上限500點"],9:[2,null,null,"切「集精選」固定2%"],1:[3.3,null,null,"切「天天刷」+自扣，限台新Pay付款"]}},
+{name:"全家",keys:"familymart 全家便利商店",scene:"conv",over:{9:[2,null,null,"切「集精選」固定2%"],1:[3.3,null,null,"切「天天刷」+自扣，限台新Pay付款"],10:[1,null,null,"非統一集團，一般1%"]}},
+{name:"全聯",keys:"pxmart 全聯福利中心",scene:"general",over:{9:[2,null,null,"切「集精選」全聯實體門市2%（含PX Pay店內，不含大全聯/線上/全支付綁卡）"]},note:"多數卡把全聯排除在一般回饋外，無指定優惠的卡以一般消費估算，實際可能0%。"},
+{name:"家樂福 / 萬家福",keys:"家樂福 萬家福 樂家康 量販",scene:"market",over:{10:[3,500,1,"統一集團（萬家福/樂家康）3%，加碼月上限500點"],1:[3.3,null,null,"切「天天刷」+自扣"],9:[2,null,null,"切「集精選」2%"],11:[2,null,null,"指定量販2%和泰Points"]}},
+{name:"中油加油",keys:"中油 cpc 加油站",scene:"gas",over:{15:[6.8,null,null,"中油Pay週一儲值滿3,000拿4%+加油點數約2.8%，最高6.8%"],12:[5,1500,.5,"週二/五中油直營5%遠傳幣，需自扣，加碼月上限1,500"],9:[2,null,null,"切「集精選」中油直營站2%"]}},
+{name:"台塑加油",keys:"台塑 formosa 加油站 全國加油",scene:"gas",over:{12:[5,1500,.5,"週二/五全國加油站5%（台塑站以公告為準）"],7:[3,250,.5,"指定加油站3%，加碼月上限250元"],11:[2,null,null,"指定加油2%和泰Points"],15:[.26,null,null,"中油卡在台塑無加碼，約0.26%"]}},
+{name:"LINE Pay 指定通路",keys:"linepay line pay",scene:"linepay",over:{7:[3,250,.5,"LINE Pay 3%，加碼月上限250元"],5:[3,150,1,"行動支付3%，加碼月上限150元"],6:[3,200,1,"指定行動支付3%，加碼月上限200點"],1:[2.3,null,null,"切「Pay著刷」LINE Pay 2.3%"]}},
+];
+let merchant=MERCHANTS[1];
+const mchips=document.getElementById("mchips"),mlist=document.getElementById("mlist"),mamt=document.getElementById("mamt"),mq=document.getElementById("mq");
+function drawMchips(filter=""){mchips.innerHTML="";MERCHANTS.filter(m=>!filter||(m.name+" "+m.keys).toLowerCase().includes(filter.toLowerCase())).forEach(m=>{const b=document.createElement("button");b.className="chip"+(m===merchant?" on":"");b.textContent=m.name;b.onclick=()=>{merchant=m;drawMchips(mq.value);renderM()};mchips.appendChild(b)})}
+mq.oninput=()=>{drawMchips(mq.value);const f=MERCHANTS.find(m=>(m.name+" "+m.keys).toLowerCase().includes(mq.value.toLowerCase()));if(mq.value&&f){merchant=f;drawMchips(mq.value);renderM()}};
+mamt.oninput=renderM;
+function renderM(){const a=+mamt.value||0;
+ const rows=CARDS.map((c,i)=>{if(saved[i]===false)return null;const o=merchant.over[i];
+  let rate,cap,base,note;
+  if(o){[rate,cap,base,note]=o}else{rate=c.r[merchant.scene];cap=c.cap;base=c.base;note=c.note}
+  if(rate==null)return null;let v=a*rate/100;
+  if(cap&&base!=null&&rate>base)v=a*base/100+Math.min(a*(rate-base)/100,cap);
+  return{c,rate,v,note,spec:!!o}}).filter(Boolean).sort((x,y)=>y.v-x.v);
+ mlist.innerHTML=(merchant.note?`<div class="note" style="margin:6px 0">⚠️ ${merchant.note}</div>`:"")+rows.map((x,idx)=>`<div class="card${idx===0?" top":""}"><div class="rank">${idx+1}</div><div><div class="name">${x.c.name}${x.spec?' <span style="color:#7ee2b8;font-size:12px">商家指定</span>':''}</div><div class="note">${x.note}</div></div><div class="rate"><div class="pct">${x.rate}%</div><div class="amt">約 NT$${Math.round(x.v).toLocaleString()}</div></div></div>`).join("");}
+drawMchips();renderM();
 </script></body></html>
